@@ -1,5 +1,5 @@
 # ================================
-# API 智能测试平台 - Executor Dockerfile
+# SparkleTest - Executor Dockerfile
 # ================================
 
 FROM python:3.11-slim

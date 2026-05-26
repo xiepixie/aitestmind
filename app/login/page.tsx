@@ -10,7 +10,7 @@ import { useToast } from "@/hooks/use-toast"
 import Link from "next/link"
 import { Loader2, Sparkles, Lock, User, Globe } from "lucide-react"
 import { useLocale, useTranslations } from "next-intl"
-import { LoginLogo } from "@/components/Logo"
+import { Logo, LoginLogo } from "@/components/Logo"
 import Image from "next/image"
 
 export default function LoginPage() {
@@ -113,28 +113,11 @@ export default function LoginPage() {
       {/* 左侧：平台介绍 */}
       <div className="hidden lg:flex lg:w-1/2 relative z-10 flex-col justify-center p-12 xl:p-16">
         <div className="max-w-xl">
-          {/* Logo 和品牌 */}
-            <div className="flex items-center gap-4 mb-8">
-            <div className="relative group">
-              <div className="absolute inset-0 bg-gradient-to-br from-blue-500 via-cyan-500 to-indigo-500 rounded-2xl blur-lg opacity-50 group-hover:opacity-70 transition-opacity" />
-              <div className="relative">
-              <Image
-                src="/3.jpg"
-                alt={tNav('platformTitle')}
-                width={56}
-                height={56}
-                priority
-                className="drop-shadow-2xl"
-              />
-              </div>
+            {/* Logo 和品牌 */}
+            <div className="mb-8">
+              <Logo size="lg" variant="full" animated={true} />
+              <p className="text-sm text-muted-foreground mt-1.5 ml-20">AI-Powered API Test Platform</p>
             </div>
-            <div>
-              <h1 className="text-3xl font-bold bg-gradient-to-r from-blue-400 via-cyan-400 to-indigo-400 bg-clip-text text-transparent">
-                {tNav('platformTitle')}
-              </h1>
-              <p className="text-sm text-muted-foreground">AI-Powered API Test Platform</p>
-            </div>
-          </div>
 
           {/* 主标题 */}
           <h2 className={`${locale === 'en' ? 'text-3xl xl:text-4xl' : 'text-4xl xl:text-5xl'} font-bold text-white mb-6 leading-tight`}>

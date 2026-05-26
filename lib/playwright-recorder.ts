@@ -34,6 +34,11 @@ export class PlaywrightRecorder {
    * 启动录制
    */
   async startRecording(url: string): Promise<RecordingSession> {
+    // 检查是否已有活跃的录制会话
+    if (this.session && this.session.status === 'recording') {
+      throw new Error('已有活跃的录制会话，请先停止当前录制');
+    }
+    
     try {
       // 启动浏览器（有头模式，用户可见）
       this.browser = await chromium.launch({
@@ -73,11 +78,31 @@ export class PlaywrightRecorder {
       // 设置请求拦截器
       await this.setupRequestInterceptor();
 
-      // 导航到目标URL
-      await this.page.goto(url, { 
-        waitUntil: 'networkidle',
-        timeout: 30000,
+      // 监听浏览器关闭事件
+      this.browser.on('disconnected', () => {
+        console.log('🔌 浏览器已断开连接');
+        this.handleBrowserDisconnected();
       });
+
+      // 监听页面关闭事件
+      this.page.on('close', () => {
+        console.log('🔌 页面已关闭');
+        this.handleBrowserDisconnected();
+      });
+
+      // 监听上下文关闭事件
+      this.context.on('close', () => {
+        console.log('🔌 浏览器上下文已关闭');
+        this.handleBrowserDisconnected();
+      });
+
+      // 先返回 session，让前端知道录制已开始
+      // 然后异步导航到目标URL（不等待 networkidle，避免长时间阻塞）
+      this.page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 })
+        .catch((error) => {
+          console.error('导航到目标URL失败:', error);
+          // 导航失败不影响录制状态，浏览器已打开
+        });
 
       return this.session;
     } catch (error: any) {
@@ -233,6 +258,33 @@ export class PlaywrightRecorder {
     this.broadcastSessionUpdate();
     
     return this.session;
+  }
+
+  /**
+   * 处理浏览器断开连接
+   */
+  private handleBrowserDisconnected(): void {
+    console.log('🔌 浏览器已断开连接，清理录制状态');
+    
+    // 更新会话状态
+    if (this.session) {
+      this.session.endTime = new Date().toISOString();
+      this.session.status = 'stopped';
+      this.session.error = 'Browser disconnected by user';
+    }
+    
+    // 清理资源
+    this.browser = null;
+    this.context = null;
+    this.page = null;
+    this.isPaused = false;
+    
+    // 清理录制数据
+    this.harEntries = [];
+    this.requestTimings.clear();
+    
+    // 广播会话状态变化
+    this.broadcastSessionUpdate();
   }
 
   /**
@@ -528,15 +580,7 @@ export class PlaywrightRecorder {
       this.session.status = 'stopped';
     }
 
-    // 关闭浏览器
-    if (this.browser) {
-      await this.browser.close();
-      this.browser = null;
-      this.context = null;
-      this.page = null;
-    }
-
-    // 生成HAR文件
+    // 先保存 HAR 数据（在清空之前）
     const harFile: HarFile = {
       log: {
         version: '1.2',
@@ -551,6 +595,20 @@ export class PlaywrightRecorder {
         entries: this.harEntries,
       },
     };
+
+    // 关闭浏览器
+    if (this.browser) {
+      await this.browser.close();
+      this.browser = null;
+      this.context = null;
+      this.page = null;
+    }
+
+    // 重置会话状态（在保存数据之后）
+    this.session = null;
+    this.isPaused = false;
+    this.harEntries = [];
+    this.requestTimings.clear();
 
     return harFile;
   }

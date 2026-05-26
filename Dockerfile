@@ -1,5 +1,5 @@
 # ================================
-# API 智能测试平台 - Frontend Dockerfile
+# SparkleTest - Frontend Dockerfile
 # ================================
 
 # 第一阶段：构建依赖

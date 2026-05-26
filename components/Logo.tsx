@@ -1,134 +1,78 @@
 "use client"
 
-import Image from "next/image"
-import { useTheme } from "next-themes"
-import { useEffect, useState } from "react"
-import { useTranslations } from "next-intl"
+import { cn } from "@/lib/utils"
 
 interface LogoProps {
   size?: "sm" | "md" | "lg" | "xl"
-  variant?: "full" | "icon" | "text"
+  variant?: "full" | "icon" | "text" // keeping full/icon variants for compatibility
   className?: string
   animated?: boolean
 }
 
 export function Logo({ 
   size = "md", 
-  variant = "icon", 
+  variant = "full", // default to full typography
   className = "",
-  animated = false 
+  animated = true 
 }: LogoProps) {
-  const { theme, resolvedTheme } = useTheme()
-  const [mounted, setMounted] = useState(false)
-  const t = useTranslations('nav')
 
-  useEffect(() => {
-    setMounted(true)
-  }, [])
-
-  const sizeMap = {
-    sm: { icon: 32, full: 120, height: 48 },
-    md: { icon: 48, full: 180, height: 64 },
-    lg: { icon: 64, full: 240, height: 80 },
-    xl: { icon: 96, full: 320, height: 120 }
+  const textSizes = {
+    sm: "text-lg",
+    md: "text-2xl",
+    lg: "text-4xl",
+    xl: "text-6xl"
   }
 
-  const dimensions = sizeMap[size]
-  
-  // 在服务端渲染或主题未加载时，使用默认浅色logo
-  const logoSrc = mounted && (theme === "dark" || resolvedTheme === "dark")
-    ? "/logo-dark.svg"
-    : "/logo.svg"
-
-  const iconSrc = "/1.jpg"
-  const textSrc = "/logo-text.svg"
-
-  if (variant === "icon") {
-    return (
-      <div className={`relative ${animated ? 'group' : ''} ${className}`}>
-        {animated && (
-          <div className="absolute inset-0 bg-gradient-to-r from-purple-600 to-blue-600 rounded-full blur-xl opacity-0 group-hover:opacity-50 transition-opacity duration-500" />
-        )}
-        <div className={`relative ${animated ? 'group-hover:scale-110 transition-transform duration-300' : ''}`}>
-          <Image
-            src={iconSrc}
-            alt={`${t('platformTitle')} Logo`}
-            width={dimensions.icon}
-            height={dimensions.icon}
-            priority
-            className="drop-shadow-lg"
-          />
-        </div>
-      </div>
-    )
+  const dotSizes = {
+    sm: "h-1 w-1 ml-0.5",
+    md: "h-1.5 w-1.5 ml-1",
+    lg: "h-2 w-2 ml-1.5",
+    xl: "h-3.5 w-3.5 ml-2"
   }
 
-  if (variant === "text") {
-    return (
-      <div className={`relative ${className}`}>
-        <Image
-          src={textSrc}
-          alt={t('platformTitle')}
-          width={dimensions.full}
-          height={dimensions.height}
-          priority
-          className="drop-shadow-lg"
-        />
-      </div>
-    )
-  }
+  // Collapsed Sidebar Initial state
+  const isIconOnly = variant === "icon"
 
-  // variant === "full"
   return (
-    <div className={`relative ${animated ? 'group' : ''} ${className}`}>
-      {animated && (
-        <div className="absolute inset-0 bg-gradient-to-r from-purple-600 to-blue-600 rounded-2xl blur-2xl opacity-0 group-hover:opacity-30 transition-opacity duration-500" />
+    <div className={cn(
+      "inline-flex items-center font-extrabold tracking-tighter select-none transition-all duration-300 group",
+      className
+    )}>
+      {isIconOnly ? (
+        // Collapsed "ST." typographic logo
+        <span className={cn("flex items-end leading-none", textSizes[size])}>
+          <span className="text-foreground transition-colors duration-300 group-hover:text-blue-500">S</span>
+          <span className="bg-gradient-to-r from-blue-500 via-cyan-500 to-teal-400 bg-clip-text text-transparent">T</span>
+          <span className={cn(
+            "rounded-full bg-cyan-400 animate-pulse shadow-[0_0_8px_#22d3ee]",
+            dotSizes[size]
+          )} />
+        </span>
+      ) : (
+        // Expanded "SparkleTest." full typographic logo
+        <span className={cn("flex items-end leading-none", textSizes[size])}>
+          <span className="text-foreground transition-colors duration-300 group-hover:text-blue-500">Sparkle</span>
+          <span className="bg-gradient-to-r from-blue-500 via-cyan-500 to-teal-400 bg-clip-text text-transparent ml-0.5">Test</span>
+          <span className={cn(
+            "rounded-full bg-cyan-400 animate-pulse shadow-[0_0_10px_#22d3ee] dark:shadow-[0_0_15px_#22d3ee]",
+            dotSizes[size]
+          )} />
+        </span>
       )}
-      <div className={`relative ${animated ? 'group-hover:scale-105 transition-transform duration-300' : ''}`}>
-        <Image
-          src={logoSrc}
-          alt={`${t('platformTitle')} Logo`}
-          width={dimensions.icon}
-          height={dimensions.icon}
-          priority
-          className="drop-shadow-2xl"
-        />
-      </div>
     </div>
   )
 }
 
-// 简化的Logo组件用于登录页面
+// Typographic logo for login page
 export function LoginLogo({ className = "" }: { className?: string }) {
-  const t = useTranslations('nav')
   return (
-    <div className={`relative ${className}`}>
-      <Image
-        src="/3.jpg"
-        alt={t('platformTitle')}
-        width={64}
-        height={64}
-        priority
-        className="drop-shadow-lg rounded-full"
-      />
-    </div>
+    <Logo size="lg" variant="full" className={className} animated />
   )
 }
 
-// 注册页面Logo
+// Typographic logo for register page
 export function RegisterLogo({ className = "" }: { className?: string }) {
-  const t = useTranslations('nav')
   return (
-    <div className={`relative ${className}`}>
-      <Image
-        src="/3.jpg"
-        alt={t('platformTitle')}
-        width={64}
-        height={64}
-        priority
-        className="drop-shadow-lg rounded-full"
-      />
-    </div>
+    <Logo size="lg" variant="full" className={className} animated />
   )
 }
-

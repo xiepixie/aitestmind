@@ -183,9 +183,13 @@ export async function POST(request: NextRequest) {
       .map(result => result.value);
     
     const failedApis = results
-      .filter((result): result is PromiseRejectedResult => result.status === 'rejected')
-      .map((result, index) => ({
-        api: apis[index].name,
+      .map((result, index) => ({ result, api: apis[index] }))
+      .filter((item): item is { result: PromiseRejectedResult; api: typeof apis[number] } => item.result.status === 'rejected')
+      .map(({ result, api }) => ({
+        api: api.name || `${api.method || 'UNKNOWN'} ${api.path || api.url || 'unknown'}`,
+        method: api.method,
+        path: api.path,
+        url: api.url,
         error: result.reason?.message || '未知错误',
       }));
 

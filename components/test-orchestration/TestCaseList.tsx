@@ -845,218 +845,252 @@ export default function TestCaseList({
   return (
     <div className="flex flex-col h-full bg-muted/20">
       {/* 顶部搜索和操作栏 */}
-      <div className="flex flex-col gap-3 px-6 py-4 border-b border-[#e5e7eb] dark:border-[#4b5563] bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+      <div className="flex flex-col gap-4 px-6 py-4 border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 shadow-sm">
+        
+        {/* 第一行：主要动作与状态 Tabs */}
         <div className="flex items-center justify-between gap-4">
-          <div className="flex items-center gap-2">
-            <Button onClick={onCreateNew} className="gap-2">
+          <div className="flex items-center gap-3">
+            <Button onClick={onCreateNew} className="gap-2 shadow-sm font-semibold">
               <Plus className="h-4 w-4" />
               {t('createNew')}
             </Button>
-            {selectedIds.size > 0 && onBatchDelete && (
-              <Button
-                onClick={handleBatchDeleteClick}
-                variant="destructive"
-                className="gap-2"
-              >
-                <Trash2 className="h-4 w-4" />
-                {t('batchDelete')} ({selectedIds.size})
-              </Button>
-            )}
           </div>
-          {filteredTestCases.length > 0 && (
-            <div className="flex items-center gap-2">
-              <Checkbox
-                id="select-all"
-                checked={selectedIds.size === filteredTestCases.length && filteredTestCases.length > 0}
-                onCheckedChange={handleSelectAll}
-              />
-              <label
-                htmlFor="select-all"
-                className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 cursor-pointer"
-              >
-                {t('selectAll')}
-              </label>
-            </div>
-          )}
+          
+          <div className="flex items-center gap-3">
+            {/* 状态筛选 Tabs */}
+            <Tabs
+              value={statusFilter}
+              onValueChange={(value) => onStatusFilterChange(value as 'all' | 'draft' | 'active' | 'archived')}
+              className="w-auto"
+            >
+              <TabsList className="h-9 bg-muted/50 p-1 border border-border/50">
+                <TabsTrigger value="all" className="text-xs px-3.5 py-1.5 font-medium">{t('all')}</TabsTrigger>
+                <TabsTrigger value="draft" className="text-xs px-3.5 py-1.5 font-medium">{t('draft')}</TabsTrigger>
+                <TabsTrigger value="active" className="text-xs px-3.5 py-1.5 font-medium">{t('active')}</TabsTrigger>
+                <TabsTrigger value="archived" className="text-xs px-3.5 py-1.5 font-medium">{t('archived')}</TabsTrigger>
+              </TabsList>
+            </Tabs>
+          </div>
         </div>
 
-        {/* 搜索和筛选栏 - 单行紧凑布局 */}
-        <div className="flex items-center gap-2 flex-wrap">
-          {/* 搜索框 */}
-          <div className="relative flex-1 min-w-[280px]">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              placeholder={t('searchPlaceholder')}
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-9 h-9"
-            />
-            {searchQuery && (
+        {/* 智能变形批量工具栏 or 过滤搜索栏 */}
+        {selectedIds.size > 0 ? (
+          <div className="flex items-center justify-between gap-4 p-3 bg-primary/5 dark:bg-primary/10 border border-primary/20 rounded-xl animate-in slide-in-from-top duration-300">
+            {/* 左侧：已选信息 */}
+            <div className="flex items-center gap-3">
+              <Checkbox
+                id="header-select-all"
+                checked={selectedIds.size === filteredTestCases.length && filteredTestCases.length > 0}
+                onCheckedChange={handleSelectAll}
+                className="border-primary/50 data-[state=checked]:bg-primary"
+              />
+              <label
+                htmlFor="header-select-all"
+                className="text-sm font-semibold text-primary cursor-pointer select-none"
+              >
+                {t('selected')} {selectedIds.size} {t('items')}
+              </label>
+            </div>
+            
+            {/* 右侧：批量动作 */}
+            <div className="flex items-center gap-2">
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={() => setSearchQuery('')}
-                className="absolute right-1 top-1/2 -translate-y-1/2 h-6 w-6 p-0"
+                onClick={() => setSelectedIds(new Set())}
+                className="text-xs font-semibold text-muted-foreground hover:text-foreground h-9 px-3"
               >
-                <X className="h-3 w-3" />
+                {tCommon('cancel')}
+              </Button>
+              {onBatchDelete && (
+                <Button
+                  onClick={handleBatchDeleteClick}
+                  variant="destructive"
+                  size="sm"
+                  className="gap-1.5 h-9 px-4 font-semibold shadow-sm"
+                >
+                  <Trash2 className="h-4 w-4" />
+                  {t('batchDelete')}
+                </Button>
+              )}
+            </div>
+          </div>
+        ) : (
+          <div className="flex items-center gap-2 flex-wrap animate-in fade-in duration-300">
+            {/* 全选复选框 */}
+            {filteredTestCases.length > 0 && (
+              <div className="flex items-center gap-2 border border-border/60 bg-muted/20 px-3 h-9 rounded-lg select-none hover:bg-muted/40 transition-colors">
+                <Checkbox
+                  id="select-all"
+                  checked={selectedIds.size === filteredTestCases.length && filteredTestCases.length > 0}
+                  onCheckedChange={handleSelectAll}
+                />
+                <label
+                  htmlFor="select-all"
+                  className="text-xs font-semibold text-muted-foreground leading-none cursor-pointer"
+                >
+                  {t('selectAll')}
+                </label>
+              </div>
+            )}
+
+            {/* 搜索框 */}
+            <div className="relative flex-1 min-w-[280px]">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground/60" />
+              <Input
+                placeholder={t('searchPlaceholder')}
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="pl-9 pr-8 h-9 text-xs bg-muted/10 border-border/80 focus:bg-background transition-all duration-300 rounded-lg placeholder:text-muted-foreground/50"
+              />
+              {searchQuery && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setSearchQuery('')}
+                  className="absolute right-1 top-1/2 -translate-y-1/2 h-6 w-6 p-0 hover:bg-transparent"
+                >
+                  <X className="h-3.5 w-3.5 text-muted-foreground/60 hover:text-foreground" />
+                </Button>
+              )}
+            </div>
+
+            {/* API仓库分类筛选 */}
+            <DropdownMenu open={apiCategoryPopoverOpen} onOpenChange={setApiCategoryPopoverOpen}>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="outline"
+                  className="w-[180px] h-9 justify-start text-left font-normal text-xs border-border/80 hover:bg-muted/30"
+                >
+                  <Layers className="h-3.5 w-3.5 mr-1.5 text-muted-foreground/70" />
+                  <span className="truncate">{getApiCategoryDisplayText()}</span>
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                className="w-[300px] max-h-[400px] overflow-y-auto p-0"
+                align="start"
+              >
+                <div className="max-h-[400px] overflow-y-auto">
+                  <div className="p-2">
+                    <div
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => {
+                        setSelectedApiCategories(new Set());
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          setSelectedApiCategories(new Set());
+                        }
+                      }}
+                      className="w-full flex items-center justify-between px-3 py-2 rounded-md text-sm transition-colors mb-1 hover:bg-muted cursor-pointer"
+                    >
+                      <div className="flex items-center gap-2">
+                        <Checkbox
+                          checked={selectedApiCategories.size === 0}
+                          onCheckedChange={() => setSelectedApiCategories(new Set())}
+                          onClick={(e) => e.stopPropagation()}
+                        />
+                        <FileText className="h-4 w-4 text-muted-foreground" />
+                        <span>全部分类</span>
+                      </div>
+                    </div>
+                    
+                    {apiCategoryTree.length > 0 ? (
+                      <div className="space-y-1">
+                        {apiCategoryTree.map((node) => renderApiTreeNode(node, 0))}
+                      </div>
+                    ) : (
+                      <div className="text-center py-4 text-sm text-muted-foreground">
+                        暂无API分类
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </DropdownMenuContent>
+            </DropdownMenu>
+
+            {/* 优先级筛选 */}
+            <Select value={priorityFilter} onValueChange={setPriorityFilter}>
+              <SelectTrigger className="w-[140px] h-9 text-xs border-border/80 hover:bg-muted/30">
+                <Flag className="h-3.5 w-3.5 mr-1.5 text-muted-foreground/70" />
+                <SelectValue placeholder={t('priority')} />
+              </SelectTrigger>
+              <SelectContent className="min-w-[180px]">
+                <SelectItem value="all">
+                  <span className="flex items-center gap-2 whitespace-nowrap">
+                    <span className="size-2.5 shrink-0 rounded-full bg-muted-foreground/40" aria-hidden />
+                    <span>{t('allPriorities')}</span>
+                  </span>
+                </SelectItem>
+                <SelectItem value="P0">
+                  <span className="flex items-center gap-2 whitespace-nowrap">
+                    <span className="size-2.5 shrink-0 rounded-full bg-rose-400" aria-hidden />
+                    <span>{t('priorityP0')}</span>
+                  </span>
+                </SelectItem>
+                <SelectItem value="P1">
+                  <span className="flex items-center gap-2 whitespace-nowrap">
+                    <span className="size-2.5 shrink-0 rounded-full bg-amber-400" aria-hidden />
+                    <span>{t('priorityP1')}</span>
+                  </span>
+                </SelectItem>
+                <SelectItem value="P2">
+                  <span className="flex items-center gap-2 whitespace-nowrap">
+                    <span className="size-2.5 shrink-0 rounded-full bg-sky-400" aria-hidden />
+                    <span>{t('priorityP2')}</span>
+                  </span>
+                </SelectItem>
+                <SelectItem value="P3">
+                  <span className="flex items-center gap-2 whitespace-nowrap">
+                    <span className="size-2.5 shrink-0 rounded-full bg-gray-400" aria-hidden />
+                    <span>{t('priorityP3')}</span>
+                  </span>
+                </SelectItem>
+              </SelectContent>
+            </Select>
+
+            {/* 标签筛选 */}
+            <Select value={selectedTag} onValueChange={setSelectedTag}>
+              <SelectTrigger className="w-[140px] h-9 text-xs border-border/80 hover:bg-muted/30">
+                <Tag className="h-3.5 w-3.5 mr-1.5 text-muted-foreground/70" />
+                <SelectValue placeholder={t('tags')} />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">{t('allTags')}</SelectItem>
+                {allTags.map((tag) => (
+                  <SelectItem key={tag} value={tag}>
+                    {tag}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            {/* 清空筛选 */}
+            {(searchQuery ||
+              selectedTag !== 'all' ||
+              statusFilter !== 'all' ||
+              priorityFilter !== 'all' ||
+              selectedApiCategories.size > 0) && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setSearchQuery('');
+                  setSelectedTag('all');
+                  onStatusFilterChange('all');
+                  setPriorityFilter('all');
+                  setSelectedApiCategories(new Set());
+                }}
+                className="gap-1 h-9 px-3 hover:bg-muted"
+              >
+                <X className="h-3.5 w-3.5 text-muted-foreground/60" />
+                {t('clearFilters')}
               </Button>
             )}
           </div>
-
-          {/* 用例分类筛选（按 testCase.category 服务端筛选） */}
-          {/* API仓库分类筛选 */}
-          <DropdownMenu open={apiCategoryPopoverOpen} onOpenChange={setApiCategoryPopoverOpen}>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="outline"
-                className="w-[180px] h-9 justify-start text-left font-normal"
-              >
-                <Layers className="h-3.5 w-3.5 mr-1.5" />
-                <span className="truncate">{getApiCategoryDisplayText()}</span>
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent
-              className="w-[300px] max-h-[400px] overflow-y-auto p-0"
-              align="start"
-            >
-              <div className="max-h-[400px] overflow-y-auto">
-                <div className="p-2">
-                  {/* 全部选项 - 使用 div 避免 button 嵌套 Checkbox(button) 导致的水合错误 */}
-                  <div
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => {
-                      setSelectedApiCategories(new Set());
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        setSelectedApiCategories(new Set());
-                      }
-                    }}
-                    className="w-full flex items-center justify-between px-3 py-2 rounded-md text-sm transition-colors mb-1 hover:bg-muted cursor-pointer"
-                  >
-                    <div className="flex items-center gap-2">
-                      <Checkbox
-                        checked={selectedApiCategories.size === 0}
-                        onCheckedChange={() => setSelectedApiCategories(new Set())}
-                        onClick={(e) => e.stopPropagation()}
-                      />
-                      <FileText className="h-4 w-4" />
-                      <span>全部分类</span>
-                    </div>
-                    <Badge variant="outline" className="hidden">
-                      {allApis.length}
-                    </Badge>
-                  </div>
-                  
-                  {/* 分类树 */}
-                  {apiCategoryTree.length > 0 ? (
-                    <div className="space-y-1">
-                      {apiCategoryTree.map((node) => renderApiTreeNode(node, 0))}
-                    </div>
-                  ) : (
-                    <div className="text-center py-4 text-sm text-muted-foreground">
-                      暂无API分类
-                    </div>
-                  )}
-                </div>
-              </div>
-            </DropdownMenuContent>
-          </DropdownMenu>
-
-          {/* 用例级别筛选 */}
-          <Select value={priorityFilter} onValueChange={setPriorityFilter}>
-            <SelectTrigger className="w-[140px] h-9">
-              <Flag className="h-3.5 w-3.5 mr-1.5" />
-              <SelectValue placeholder={t('priority')} />
-            </SelectTrigger>
-            <SelectContent className="min-w-[180px]">
-              <SelectItem value="all">
-                <span className="flex items-center gap-2 whitespace-nowrap">
-                  <span className="size-2.5 shrink-0 rounded-full bg-muted-foreground/40" aria-hidden />
-                  <span>{t('allPriorities')}</span>
-                </span>
-              </SelectItem>
-              <SelectItem value="P0">
-                <span className="flex items-center gap-2 whitespace-nowrap">
-                  <span className="size-2.5 shrink-0 rounded-full bg-rose-400" aria-hidden />
-                  <span>{t('priorityP0')}</span>
-                </span>
-              </SelectItem>
-              <SelectItem value="P1">
-                <span className="flex items-center gap-2 whitespace-nowrap">
-                  <span className="size-2.5 shrink-0 rounded-full bg-amber-400" aria-hidden />
-                  <span>{t('priorityP1')}</span>
-                </span>
-              </SelectItem>
-              <SelectItem value="P2">
-                <span className="flex items-center gap-2 whitespace-nowrap">
-                  <span className="size-2.5 shrink-0 rounded-full bg-sky-400" aria-hidden />
-                  <span>{t('priorityP2')}</span>
-                </span>
-              </SelectItem>
-              <SelectItem value="P3">
-                <span className="flex items-center gap-2 whitespace-nowrap">
-                  <span className="size-2.5 shrink-0 rounded-full bg-gray-400" aria-hidden />
-                  <span>{t('priorityP3')}</span>
-                </span>
-              </SelectItem>
-            </SelectContent>
-          </Select>
-
-          {/* 标签筛选 */}
-          <Select value={selectedTag} onValueChange={setSelectedTag}>
-            <SelectTrigger className="w-[140px] h-9">
-              <Tag className="h-3.5 w-3.5 mr-1.5" />
-              <SelectValue placeholder={t('tags')} />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">{t('allTags')}</SelectItem>
-              {allTags.map((tag) => (
-                <SelectItem key={tag} value={tag}>
-                  {tag}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-
-          {/* 状态筛选 */}
-          <Tabs
-            value={statusFilter}
-            onValueChange={(value) => onStatusFilterChange(value as 'all' | 'draft' | 'active' | 'archived')}
-          >
-            <TabsList className="h-9">
-              <TabsTrigger value="all" className="text-xs px-3">{t('all')}</TabsTrigger>
-              <TabsTrigger value="draft" className="text-xs px-3">{t('draft')}</TabsTrigger>
-              <TabsTrigger value="active" className="text-xs px-3">{t('active')}</TabsTrigger>
-              <TabsTrigger value="archived" className="text-xs px-3">{t('archived')}</TabsTrigger>
-            </TabsList>
-          </Tabs>
-
-          {/* 清空筛选 */}
-          {(searchQuery ||
-            selectedTag !== 'all' ||
-            statusFilter !== 'all' ||
-            priorityFilter !== 'all' ||
-            selectedApiCategories.size > 0) && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                setSearchQuery('');
-                setSelectedTag('all');
-                onStatusFilterChange('all');
-                setPriorityFilter('all');
-                setSelectedApiCategories(new Set());
-              }}
-              className="gap-1 h-9 px-3"
-            >
-              <X className="h-3 w-3" />
-              {t('clearFilters')}
-            </Button>
-          )}
-        </div>
+        )}
       </div>
 
       {/* 测试用例卡片网格 */}
@@ -1096,201 +1130,192 @@ export default function TestCaseList({
                     onClick={() => onEdit(testCase)}
                   >
                     <CardContent className="p-4">
-                      <div className="flex items-center justify-between gap-4">
+                      <div className="flex items-start gap-4">
                         {/* 复选框 */}
-                        <div className="flex items-center" onClick={(e) => e.stopPropagation()}>
+                        <div className="flex items-center pt-1" onClick={(e) => e.stopPropagation()}>
                           <Checkbox
                             checked={selectedIds.has(testCase.id)}
                             onCheckedChange={() => handleToggleSelect(testCase.id)}
                           />
                         </div>
                         
-                        {/* 左侧：主要信息 */}
-                        <div className="flex-1 min-w-0 space-y-2">
-                          {/* 第一行：标题和状态 */}
-                          <div className="flex items-center gap-3">
-                            <Badge
-                              variant={
-                                testCase.status === 'active'
-                                  ? 'default'
-                                  : testCase.status === 'draft'
-                                  ? 'secondary'
-                                  : 'outline'
-                              }
-                              className="shrink-0"
-                            >
-                              {testCase.status === 'draft' && t('draft')}
-                              {testCase.status === 'active' && t('active')}
-                              {testCase.status === 'archived' && t('archived')}
-                            </Badge>
-                            <Badge variant="outline" className="shrink-0 flex items-center gap-1.5">
-                              <span
+                        {/* 右侧主内容区域 */}
+                        <div className="flex-1 min-w-0 space-y-3">
+                          {/* 第一行：标题 + 状态/优先级徽章 + 右侧操作按钮 */}
+                          <div className="flex items-center justify-between gap-4">
+                            <div className="flex items-center gap-3 min-w-0">
+                              <Badge
+                                variant={
+                                  testCase.status === 'active'
+                                    ? 'default'
+                                    : testCase.status === 'draft'
+                                    ? 'secondary'
+                                    : 'outline'
+                                }
                                 className={cn(
-                                  'size-2 shrink-0 rounded-full',
-                                  (testCase.priority || 'P2') === 'P0' && 'bg-rose-400',
-                                  (testCase.priority || 'P2') === 'P1' && 'bg-amber-400',
-                                  (testCase.priority || 'P2') === 'P2' && 'bg-sky-400',
-                                  (testCase.priority || 'P2') === 'P3' && 'bg-gray-400'
+                                  "shrink-0 text-xs px-2 py-0.5 font-semibold font-sans tracking-wide rounded-md",
+                                  testCase.status === 'active' && 'bg-emerald-500 hover:bg-emerald-600 text-emerald-foreground',
+                                  testCase.status === 'draft' && 'bg-amber-500/10 hover:bg-amber-500/15 text-amber-600 dark:text-amber-500 border border-amber-500/20'
                                 )}
-                                aria-hidden
-                              />
-                              {testCase.priority || 'P2'}
-                            </Badge>
-                            <h3 className="font-semibold truncate group-hover:text-primary transition-colors">
-                              {testCase.name}
-                            </h3>
+                              >
+                                {testCase.status === 'draft' && t('draft')}
+                                {testCase.status === 'active' && t('active')}
+                                {testCase.status === 'archived' && t('archived')}
+                              </Badge>
+                              <Badge variant="outline" className="shrink-0 flex items-center gap-1.5 text-xs px-2 py-0.5 font-medium border-border/80 rounded-md">
+                                <span
+                                  className={cn(
+                                    'size-2 shrink-0 rounded-full shadow-[0_0_6px_rgba(244,63,94,0.4)]',
+                                    (testCase.priority || 'P2') === 'P0' && 'bg-rose-500 shadow-rose-500/50',
+                                    (testCase.priority || 'P2') === 'P1' && 'bg-amber-500 shadow-amber-500/50',
+                                    (testCase.priority || 'P2') === 'P2' && 'bg-sky-500 shadow-sky-500/50',
+                                    (testCase.priority || 'P2') === 'P3' && 'bg-gray-400 shadow-gray-400/50'
+                                  )}
+                                  aria-hidden
+                                />
+                                {testCase.priority || 'P2'}
+                              </Badge>
+                              <h3 className="font-semibold text-sm md:text-base text-foreground tracking-tight truncate group-hover:text-primary transition-colors">
+                                {testCase.name}
+                              </h3>
+                            </div>
+
+                            {/* 操作按钮 (右上角第一行最右侧) */}
+                            <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-all duration-200 shrink-0" onClick={(e) => e.stopPropagation()}>
+                              <Button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onEdit(testCase);
+                                }}
+                                variant="ghost"
+                                size="icon"
+                                className="h-8 w-8 text-muted-foreground hover:text-foreground hover:bg-muted/60"
+                                title={t('edit')}
+                              >
+                                <Edit className="h-4 w-4" />
+                              </Button>
+                              {onCopy && (
+                                <Button
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    onCopy(testCase.id);
+                                  }}
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-8 w-8 text-muted-foreground hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/30"
+                                  title={t('copy')}
+                                >
+                                  <Copy className="h-4 w-4" />
+                                </Button>
+                              )}
+                              {onExecute && testCase.status === 'active' && (
+                                <Button
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    onExecute(testCase.id);
+                                  }}
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-8 w-8 text-muted-foreground hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/30"
+                                  title={t('run')}
+                                >
+                                  <PlayCircle className="h-4 w-4" />
+                                </Button>
+                              )}
+                              <Button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleDeleteClick(testCase);
+                                }}
+                                variant="ghost"
+                                size="icon"
+                                className="h-8 w-8 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                                title={t('delete')}
+                              >
+                                <Trash2 className="h-4 w-4 text-destructive" />
+                              </Button>
+                            </div>
                           </div>
 
-                          {/* 第二行：描述（如果有） */}
+                          {/* 第二行：描述 (支持长文本折行，移除 line-clamp-1) */}
                           {testCase.description && (
-                            <p className="text-sm text-muted-foreground line-clamp-1">
+                            <p className="text-xs md:text-sm text-muted-foreground/85 leading-relaxed break-words pr-2">
                               {testCase.description}
                             </p>
                           )}
 
-                          {/* 第三行：API 仓库分类、标签、统计信息 */}
-                          <div className="flex items-center gap-4 text-sm flex-wrap">
-                            {/* 用例分类（优先使用编辑页选择的分类，其次使用从步骤推导的 API 仓库分类） */}
-                            {categoryLabel && (
-                              <Badge variant="outline" className="gap-1">
-                                <FolderOpen className="h-3 w-3" />
-                                {categoryLabel}
-                              </Badge>
-                            )}
+                          {/* 第三行：分层划界的操作元信息栏 */}
+                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-border/50 text-xs text-muted-foreground">
+                            {/* 下左侧：分类与标签 */}
+                            <div className="flex items-center gap-2 flex-wrap">
+                              {categoryLabel && (
+                                <Badge variant="outline" className="gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-muted/30 border-border/85 text-muted-foreground">
+                                  <FolderOpen className="h-3 w-3 text-muted-foreground/75" />
+                                  {categoryLabel}
+                                </Badge>
+                              )}
 
-                            {/* 标签 */}
-                            {tags.length > 0 && (
-                              <div className="flex items-center gap-1">
-                                {tags.slice(0, 2).map((tag) => (
-                                  <Badge key={tag} variant="secondary" className="text-xs">
-                                    {tag}
-                                  </Badge>
-                                ))}
-                                {tags.length > 2 && (
-                                  <span className="text-xs text-muted-foreground">
-                                    +{tags.length - 2}
-                                  </span>
+                              {/* 标签 (不折叠，全部展示并优雅换行) */}
+                              {tags.length > 0 && (
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                  {tags.map((tag) => (
+                                    <Badge key={tag} variant="secondary" className="text-[10px] px-1.5 py-0.5 rounded bg-secondary/80 text-secondary-foreground font-semibold border-none">
+                                      {tag}
+                                    </Badge>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+
+                            {/* 下右侧：步骤/执行统计、创建/更新人、更新时间 */}
+                            <div className="flex items-center gap-3.5 flex-wrap sm:flex-nowrap">
+                              {/* 统计指标 */}
+                              <div className="flex items-center gap-3 text-muted-foreground/80 font-medium">
+                                <span className="flex items-center gap-1.5">
+                                  <FileText className="h-3.5 w-3.5 text-muted-foreground/60" />
+                                  {testCase.steps?.length || 0} {t('steps')}
+                                </span>
+                                <span className="flex items-center gap-1.5">
+                                  <PlayCircle className="h-3.5 w-3.5 text-muted-foreground/60" />
+                                  {testCase.executeCount} {t('executions')}
+                                </span>
+                                {testCase.executeCount > 0 && (
+                                  <div className="flex items-center gap-2">
+                                    <span className="flex items-center gap-0.5 text-emerald-600 font-semibold">
+                                      <CheckCircle2 className="h-3 w-3" />
+                                      {testCase.successCount}
+                                    </span>
+                                    <span className="flex items-center gap-0.5 text-destructive font-semibold">
+                                      <XCircle className="h-3 w-3" />
+                                      {testCase.failCount}
+                                    </span>
+                                    
+                                    <span className={cn(
+                                      "text-[10px] font-bold px-1.5 py-0.5 rounded-full font-mono",
+                                      successRate >= 80 ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/20 dark:text-emerald-400' :
+                                      successRate >= 60 ? 'bg-amber-50 text-amber-600 dark:bg-amber-950/20 dark:text-amber-400' :
+                                      'bg-destructive/10 text-destructive'
+                                    )}>
+                                      {successRate}% {t('successRate')}
+                                    </span>
+                                  </div>
                                 )}
                               </div>
-                            )}
 
-                            {/* 统计信息 */}
-                            <div className="flex items-center gap-3 text-muted-foreground">
-                              <span className="flex items-center gap-1">
-                                <FileText className="h-3 w-3" />
-                                {testCase.steps?.length || 0} {t('steps')}
-                              </span>
-                              <span className="flex items-center gap-1">
-                                <PlayCircle className="h-3 w-3" />
-                                {testCase.executeCount} {t('executions')}
-                              </span>
-                              {testCase.executeCount > 0 && (
-                                <>
-                                  <span className="flex items-center gap-1 text-green-600">
-                                    <CheckCircle2 className="h-3 w-3" />
-                                    {testCase.successCount}
-                                  </span>
-                                  <span className="flex items-center gap-1 text-red-600">
-                                    <XCircle className="h-3 w-3" />
-                                    {testCase.failCount}
-                                  </span>
-                                </>
-                              )}
-                            </div>
+                              <div className="hidden sm:block h-3 w-px bg-border/60 shrink-0" />
 
-                            {/* 更新时间 */}
-                            <div className="flex items-center gap-1 text-muted-foreground ml-auto">
-                              <Clock className="h-3 w-3" />
-                              {formatDate(testCase.updatedAt)}
+                              {/* 更新人与更新时间 */}
+                              <div className="flex items-center gap-3 text-muted-foreground/70 text-[11px] font-medium shrink-0">
+                                <span>
+                                  更新人: {testCase.updatedByUser?.username || testCase.updatedByUser?.loginName || testCase.createdByUser?.username || testCase.createdByUser?.loginName || 'admin'}
+                                </span>
+                                <span className="flex items-center gap-1 select-none">
+                                  <Clock className="h-3.5 w-3.5" />
+                                  {formatDate(testCase.updatedAt)}
+                                </span>
+                              </div>
                             </div>
                           </div>
-
-                          {/* 创建人/更新人 */}
-                          {(testCase.createdByUser || testCase.updatedByUser) && (
-                            <div className="flex items-center gap-3 text-xs text-muted-foreground">
-                              {testCase.createdByUser && (
-                                <span>{tCommon('createdBy')}: {testCase.createdByUser.username || testCase.createdByUser.loginName}</span>
-                              )}
-                              {testCase.updatedByUser && (
-                                <span>{tCommon('updatedBy')}: {testCase.updatedByUser.username || testCase.updatedByUser.loginName}</span>
-                              )}
-                            </div>
-                          )}
-
-                          {/* 成功率进度条 */}
-                          {testCase.executeCount > 0 && (
-                            <div className="flex items-center gap-3">
-                              <div className="flex-1 max-w-xs">
-                                <div className="h-1.5 bg-muted rounded-full overflow-hidden">
-                                  <div
-                                    className={`h-full transition-all ${
-                                      successRate >= 80 ? 'bg-green-500' :
-                                      successRate >= 60 ? 'bg-yellow-500' :
-                                      'bg-red-500'
-                                    }`}
-                                    style={{ width: `${successRate}%` }}
-                                  />
-                                </div>
-                              </div>
-                              <span className="text-xs font-medium text-muted-foreground">
-                                {successRate}% {t('successRate')}
-                              </span>
-                            </div>
-                          )}
-                        </div>
-
-                        {/* 右侧：操作按钮 */}
-                        <div className="flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                          <Button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              onEdit(testCase);
-                            }}
-                            variant="ghost"
-                            size="sm"
-                            title={t('edit')}
-                          >
-                            <Edit className="h-4 w-4" />
-                          </Button>
-                          {onCopy && (
-                            <Button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                onCopy(testCase.id);
-                              }}
-                              variant="ghost"
-                              size="sm"
-                              className="text-blue-600 hover:text-blue-700 hover:bg-blue-50"
-                              title={t('copy')}
-                            >
-                              <Copy className="h-4 w-4" />
-                            </Button>
-                          )}
-                          {onExecute && testCase.status === 'active' && (
-                            <Button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                onExecute(testCase.id);
-                              }}
-                              variant="ghost"
-                              size="sm"
-                              className="text-green-600 hover:text-green-700 hover:bg-green-50"
-                              title={t('run')}
-                            >
-                              <PlayCircle className="h-4 w-4" />
-                            </Button>
-                          )}
-                          <Button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleDeleteClick(testCase);
-                            }}
-                            variant="ghost"
-                            size="sm"
-                            title={t('delete')}
-                          >
-                            <Trash2 className="h-4 w-4 text-destructive" />
-                          </Button>
                         </div>
                       </div>
                     </CardContent>

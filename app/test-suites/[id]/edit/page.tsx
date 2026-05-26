@@ -10,7 +10,8 @@ import { Switch } from '@/components/ui/switch';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { ArrowLeft, Save } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { PlatformSettingsForm, PlatformSettingsFormData } from '@/components/test-suites/PlatformSettingsForm';
+import { PlatformSettingsForm } from '@/components/test-suites/PlatformSettingsForm';
+import { PlatformSettingsFormData } from '@/types/platform-settings';
 import { TestCaseSelector } from '@/components/test-suites/TestCaseSelector';
 import { ScheduleConfig } from '@/components/test-suites/ScheduleConfig';
 import { useTranslations } from 'next-intl';
@@ -34,6 +35,11 @@ export default function EditTestSuitePage() {
     authTokenEnabled: false,
     authTokenKey: 'Authorization',
     authTokenValue: '',
+    tokenLoginApiUrl: '',
+    tokenLoginMethod: 'POST',
+    tokenLoginRequestHeaders: {},
+    tokenLoginRequestBody: {},
+    tokenResponsePath: '',
     sessionEnabled: false,
     loginApiUrl: '',
     loginMethod: 'POST',
@@ -81,6 +87,11 @@ export default function EditTestSuitePage() {
               authTokenEnabled: config.authTokenEnabled || false,
               authTokenKey: config.authTokenKey || 'Authorization',
               authTokenValue: config.authTokenValue || '',
+              tokenLoginApiUrl: config.tokenLoginApiUrl || '',
+              tokenLoginMethod: config.tokenLoginMethod || 'POST',
+              tokenLoginRequestHeaders: config.tokenLoginRequestHeaders || {},
+              tokenLoginRequestBody: config.tokenLoginRequestBody || {},
+              tokenResponsePath: config.tokenResponsePath || '',
               sessionEnabled: config.sessionEnabled || false,
               loginApiUrl: config.loginApiUrl || '',
               loginMethod: config.loginMethod || 'POST',

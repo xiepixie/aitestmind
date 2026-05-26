@@ -9,6 +9,16 @@ import { Progress } from "@/components/ui/progress";
 import { Play, StopCircle, RotateCcw, Eye, Loader2, Clock, CheckCircle2, XCircle, FileText, Trash2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useTranslations } from "next-intl";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 interface ExecutionRecord {
   id: string;
@@ -35,6 +45,11 @@ export default function ExecutionPage() {
   const tCommon = useTranslations('common');
   const [executions, setExecutions] = useState<ExecutionRecord[]>([]);
   const [loading, setLoading] = useState(true);
+  
+  // AlertDialog state mappings
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [confirmType, setConfirmType] = useState<'delete' | 'clearAll'>('delete');
+  const [targetExecutionId, setTargetExecutionId] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const pageSize = 20;
@@ -87,11 +102,13 @@ export default function ExecutionPage() {
     router.push(`/execution/suite/${executionId}/logs`);
   };
 
-  const handleDeleteExecution = async (executionId: string) => {
-    if (!confirm(t('deleteExecutionConfirm'))) {
-      return;
-    }
+  const handleDeleteExecution = (executionId: string) => {
+    setConfirmType('delete');
+    setTargetExecutionId(executionId);
+    setConfirmOpen(true);
+  };
 
+  const executeDeleteExecution = async (executionId: string) => {
     try {
       const response = await fetch(`/api/executions/suite/${executionId}`, {
         method: 'DELETE',
@@ -170,11 +187,12 @@ export default function ExecutionPage() {
     }
   };
 
-  const handleClearAll = async () => {
-    if (!confirm(t('clearAllExecutionsConfirm'))) {
-      return;
-    }
+  const handleClearAll = () => {
+    setConfirmType('clearAll');
+    setConfirmOpen(true);
+  };
 
+  const executeClearAll = async () => {
     try {
       const response = await fetch('/api/executions/suite/clear', {
         method: 'POST',
@@ -200,6 +218,16 @@ export default function ExecutionPage() {
         variant: 'destructive',
       });
     }
+  };
+
+  const handleConfirmAction = () => {
+    if (confirmType === 'delete' && targetExecutionId) {
+      executeDeleteExecution(targetExecutionId);
+    } else if (confirmType === 'clearAll') {
+      executeClearAll();
+    }
+    setConfirmOpen(false);
+    setTargetExecutionId(null);
   };
 
   const getStatusBadge = (status: string) => {
@@ -470,6 +498,29 @@ export default function ExecutionPage() {
           </div>
         </div>
       )}
+      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <AlertDialogContent className="max-w-md border border-border bg-background text-foreground rounded-xl shadow-2xl">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-base font-bold text-foreground">
+              {confirmType === 'delete' ? tCommon('delete') : t('clearAllExecutions')}
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-xs text-muted-foreground mt-1.5">
+              {confirmType === 'delete' ? t('deleteExecutionConfirm') : t('clearAllExecutionsConfirm')}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="gap-2 mt-4 flex justify-end">
+            <AlertDialogCancel className="h-8.5 text-xs font-semibold cursor-pointer hover:bg-accent border-border">
+              {tCommon('cancel')}
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleConfirmAction}
+              className="h-8.5 text-xs font-semibold bg-destructive text-destructive-foreground hover:bg-destructive/90 hover:scale-102 active:scale-98 transition-transform cursor-pointer"
+            >
+              {tCommon('delete')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

@@ -8,6 +8,16 @@ import { Badge } from "@/components/ui/badge";
 import { Plus, Play, FolderKanban, Edit, Trash2, History, FileText, Clock } from "lucide-react";
 import { useToast } from '@/hooks/use-toast';
 import { useTranslations } from 'next-intl';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 interface TestSuite {
   id: string;
@@ -40,6 +50,10 @@ export default function TestSuitesPage() {
   const tExecution = useTranslations('execution');
   const [testSuites, setTestSuites] = useState<TestSuite[]>([]);
   const [loading, setLoading] = useState(true);
+  
+  // AlertDialog state mappings
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [suiteToDelete, setSuiteToDelete] = useState<{ id: string; name: string } | null>(null);
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const pageSize = 20;
@@ -116,11 +130,12 @@ export default function TestSuitesPage() {
     router.push(`/test-suites/${id}/history`);
   };
 
-  const handleDelete = async (id: string, name: string) => {
-    if (!confirm(`${t('confirmDelete')} "${name}" ？`)) {
-      return;
-    }
+  const handleDelete = (id: string, name: string) => {
+    setSuiteToDelete({ id, name });
+    setConfirmOpen(true);
+  };
 
+  const executeDelete = async (id: string) => {
     try {
       const response = await fetch(`/api/test-suites/${id}`, {
         method: 'DELETE',
@@ -262,16 +277,14 @@ export default function TestSuitesPage() {
                                 {suite.createdByUser && (
                                   <span>
                                     {tCommon('createdBy')}:{' '}
-                                    {suite.createdByUser.username ||
-                                      suite.createdByUser.loginName}
+                                    {suite.createdByUser.loginName}
                                   </span>
                                 )}
                                 {suite.createdByUser && suite.updatedByUser && ' · '}
                                 {suite.updatedByUser && (
                                   <span>
                                     {tCommon('updatedBy')}:{' '}
-                                    {suite.updatedByUser.username ||
-                                      suite.updatedByUser.loginName}
+                                    {suite.updatedByUser.loginName}
                                   </span>
                                 )}
                               </span>
@@ -426,6 +439,33 @@ export default function TestSuitesPage() {
           </div>
         </div>
       )}
+      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <AlertDialogContent className="max-w-md border border-border bg-background text-foreground rounded-xl shadow-2xl">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-base font-bold text-foreground">
+              {tCommon('delete')}
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-xs text-muted-foreground mt-1.5">
+              {suiteToDelete ? `${t('confirmDelete')} "${suiteToDelete.name}" ？` : ''}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="gap-2 mt-4 flex justify-end">
+            <AlertDialogCancel className="h-8.5 text-xs font-semibold cursor-pointer hover:bg-accent border-border">
+              {tCommon('cancel')}
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (suiteToDelete) {
+                  executeDelete(suiteToDelete.id);
+                }
+              }}
+              className="h-8.5 text-xs font-semibold bg-destructive text-destructive-foreground hover:bg-destructive/90 hover:scale-102 active:scale-98 transition-transform cursor-pointer"
+            >
+              {tCommon('delete')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

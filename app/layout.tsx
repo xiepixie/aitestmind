@@ -18,22 +18,22 @@ export const metadata: Metadata = {
   metadataBase: new URL(
     process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'
   ),
-  title: "API 智能测试平台 - AI-Powered Visual API Test Orchestration",
+  title: "SparkleTest - AI-Powered Visual API Test Orchestration & Agent Testing",
   description: "Think in Flows, Test with Intelligence. AI-powered visual API test platform with drag-and-drop flow builder and intelligent test generation.",
   icons: {
     icon: '/1.jpg',
     apple: '/l.jpg',
   },
   openGraph: {
-    title: 'API 智能测试平台 - AI-Powered Visual API Test Orchestration',
+    title: 'SparkleTest - AI-Powered Visual API Test Orchestration & Agent Testing',
     description: 'Think in Flows, Test with Intelligence',
     images: ['/1.jpg'],
     type: 'website',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'API 智能测试平台',
-    description: 'AI-Powered Visual API Test Orchestration',
+    title: 'SparkleTest',
+    description: 'AI-Powered Visual API Test Orchestration & Agent Testing',
     images: ['/1.jpg'],
   },
 };

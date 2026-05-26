@@ -186,7 +186,7 @@ export async function PUT(
           priority: normalizedPriority,
           category: category || null,
           tags: safeJsonStringify(tags),
-          flowConfig: safeJsonStringify(cleanedFlowConfig),
+          flowConfig: safeJsonStringify(cleanedFlowConfig) || '{}',
           ...(userId && { updatedBy: userId }),
           steps: {
             create: steps?.map((step: any, index: number) => ({
@@ -215,7 +215,7 @@ export async function PUT(
     const duration = Date.now() - startTime;
     logger.apiResponse('PUT', `/api/test-cases/${id}`, OperationType.UPDATE, 200, duration);
     logger.success(OperationType.UPDATE, `更新测试用例成功: ${testCase.name}`, {
-      stepsCount: testCase.steps.length
+      stepsCount: testCase.steps?.length || 0
     });
 
     return NextResponse.json({

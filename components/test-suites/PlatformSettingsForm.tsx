@@ -8,29 +8,8 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useTranslations } from 'next-intl';
 import { useToast } from '@/hooks/use-toast';
-import { Eye, EyeOff, Copy } from 'lucide-react';
-
-export interface PlatformSettingsFormData {
-  // 环境配置
-  baseUrl: string;
-
-  // 认证Token模式
-  authTokenEnabled: boolean;
-  authTokenKey: string;
-  authTokenValue: string;
-  tokenLoginApiUrl: string;
-  tokenLoginMethod: string;
-  tokenLoginRequestHeaders: Record<string, string>;
-  tokenLoginRequestBody: Record<string, any>;
-  tokenResponsePath: string;
-
-  // Session模式
-  sessionEnabled: boolean;
-  loginApiUrl: string;
-  loginMethod: string;
-  loginRequestHeaders: Record<string, string>;
-  loginRequestBody: Record<string, any>;
-}
+import { Eye, EyeOff, Copy, ChevronDown, ChevronRight } from 'lucide-react';
+import { PlatformSettingsFormData } from '@/types/platform-settings';
 
 interface PlatformSettingsFormProps {
   value: PlatformSettingsFormData;
@@ -50,6 +29,11 @@ export function PlatformSettingsForm({
   const [headersError, setHeadersError] = useState<string>('');
   const [bodyError, setBodyError] = useState<string>('');
   const [showTokenValue, setShowTokenValue] = useState(false);
+  const [showTokenAutoFetch, setShowTokenAutoFetch] = useState(false);
+  const [tokenHeaders, setTokenHeaders] = useState<string>('');
+  const [tokenBody, setTokenBody] = useState<string>('');
+  const [tokenHeadersError, setTokenHeadersError] = useState<string>('');
+  const [tokenBodyError, setTokenBodyError] = useState<string>('');
 
   // 初始化JSON字符串
   useEffect(() => {
@@ -60,10 +44,16 @@ export function PlatformSettingsForm({
       setBody(
         JSON.stringify(value.loginRequestBody || {}, null, 2)
       );
+      setTokenHeaders(
+        JSON.stringify(value.tokenLoginRequestHeaders || {}, null, 2)
+      );
+      setTokenBody(
+        JSON.stringify(value.tokenLoginRequestBody || {}, null, 2)
+      );
     } catch (error) {
       console.error('Error initializing JSON:', error);
     }
-  }, [value.loginRequestHeaders, value.loginRequestBody]);
+  }, [value.loginRequestHeaders, value.loginRequestBody, value.tokenLoginRequestHeaders, value.tokenLoginRequestBody]);
 
   const updateField = (field: keyof PlatformSettingsFormData, fieldValue: any) => {
     onChange({ ...value, [field]: fieldValue });
@@ -88,6 +78,28 @@ export function PlatformSettingsForm({
       updateField('loginRequestBody', parsed);
     } catch (error) {
       setBodyError(t('jsonFormatError'));
+    }
+  };
+
+  const handleTokenHeadersChange = (jsonStr: string) => {
+    setTokenHeaders(jsonStr);
+    try {
+      const parsed = JSON.parse(jsonStr);
+      setTokenHeadersError('');
+      updateField('tokenLoginRequestHeaders', parsed);
+    } catch (error) {
+      setTokenHeadersError(t('jsonFormatError'));
+    }
+  };
+
+  const handleTokenBodyChange = (jsonStr: string) => {
+    setTokenBody(jsonStr);
+    try {
+      const parsed = JSON.parse(jsonStr);
+      setTokenBodyError('');
+      updateField('tokenLoginRequestBody', parsed);
+    } catch (error) {
+      setTokenBodyError(t('jsonFormatError'));
     }
   };
 
@@ -225,6 +237,98 @@ export function PlatformSettingsForm({
                 <p className="text-xs text-muted-foreground">
                   {t('tokenValueHelp')}
                 </p>
+              </div>
+
+              {/* 自动获取Token配置（可折叠） */}
+              <div className="space-y-3">
+                <button
+                  type="button"
+                  className="flex items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
+                  onClick={() => setShowTokenAutoFetch(!showTokenAutoFetch)}
+                >
+                  {showTokenAutoFetch ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+                  Token Auto Fetch
+                </button>
+
+                {showTokenAutoFetch && (
+                  <>
+                    <div className="max-h-[400px] overflow-y-auto space-y-4 border border-[#e5e7eb] dark:border-[#4b5563] rounded-md p-4 bg-muted/20">
+                      <div className="space-y-2">
+                        <Label htmlFor="token-login-api-url">Login API URL</Label>
+                        <Input
+                          id="token-login-api-url"
+                          placeholder="https://api.example.com/auth/login"
+                          value={value.tokenLoginApiUrl}
+                          onChange={(e) => updateField('tokenLoginApiUrl', e.target.value)}
+                          disabled={disabled}
+                        />
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label htmlFor="token-login-method">Method</Label>
+                        <select
+                          id="token-login-method"
+                          className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm"
+                          value={value.tokenLoginMethod}
+                          onChange={(e) => updateField('tokenLoginMethod', e.target.value)}
+                          disabled={disabled}
+                        >
+                          <option value="GET">GET</option>
+                          <option value="POST">POST</option>
+                          <option value="PUT">PUT</option>
+                        </select>
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label htmlFor="token-login-headers">Request Headers (JSON)</Label>
+                        <textarea
+                          id="token-login-headers"
+                          className={`flex min-h-[80px] w-full rounded-md border ${
+                            tokenHeadersError ? 'border-red-500' : 'border-input'
+                          } bg-transparent px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring font-mono`}
+                          placeholder='{"Content-Type": "application/json"}'
+                          value={tokenHeaders}
+                          onChange={(e) => handleTokenHeadersChange(e.target.value)}
+                          disabled={disabled}
+                        />
+                        {tokenHeadersError && (
+                          <p className="text-sm text-red-500">{tokenHeadersError}</p>
+                        )}
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label htmlFor="token-login-body">Request Body (JSON)</Label>
+                        <textarea
+                          id="token-login-body"
+                          className={`flex min-h-[100px] w-full rounded-md border ${
+                            tokenBodyError ? 'border-red-500' : 'border-input'
+                          } bg-transparent px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring font-mono`}
+                          placeholder='{"username": "admin", "password": "password"}'
+                          value={tokenBody}
+                          onChange={(e) => handleTokenBodyChange(e.target.value)}
+                          disabled={disabled}
+                        />
+                        {tokenBodyError && (
+                          <p className="text-sm text-red-500">{tokenBodyError}</p>
+                        )}
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label htmlFor="token-response-path">Token Response Path</Label>
+                        <Input
+                          id="token-response-path"
+                          placeholder="data.token"
+                          value={value.tokenResponsePath}
+                          onChange={(e) => updateField('tokenResponsePath', e.target.value)}
+                          disabled={disabled}
+                        />
+                        <p className="text-xs text-muted-foreground">
+                          JSON path to extract token from response (e.g., data.token, result.access_token)
+                        </p>
+                      </div>
+                    </div>
+                  </>
+                )}
               </div>
             </>
           )}

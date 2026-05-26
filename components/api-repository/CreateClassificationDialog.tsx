@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useTranslations } from 'next-intl';
+import { useToast } from '@/hooks/use-toast';
 import {
   Dialog,
   DialogContent,
@@ -48,6 +49,7 @@ export function CreateClassificationDialog({
   parentContext,
 }: CreateClassificationDialogProps) {
   const t = useTranslations('apiRepository.createClassification');
+  const { toast } = useToast();
 
   const isSubFeatureMode = !!parentContext?.feature;
   // 根据 parentContext 自动确定层级
@@ -141,7 +143,10 @@ export function CreateClassificationDialog({
       handleClose();
     } catch (error) {
       console.error('Error creating classification:', error);
-      alert(t('error'));
+      toast({
+        variant: "destructive",
+        title: t('error') || 'Error',
+      });
     } finally {
       setIsSubmitting(false);
     }

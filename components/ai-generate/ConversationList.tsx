@@ -15,6 +15,16 @@ import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
 import { useTranslations } from 'next-intl';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 
 interface Conversation {
   id: string;
@@ -48,6 +58,7 @@ export function ConversationList({
   const [loading, setLoading] = useState(true);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState('');
+  const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
 
   // 带认证的请求头（与登录态一致：后端优先读 Authorization，未传时读 Cookie）
   const authHeaders = (): HeadersInit => {
@@ -115,9 +126,7 @@ export function ConversationList({
   };
 
   // 删除对话
-  const handleDelete = async (id: string) => {
-    if (!confirm(t('deleteConfirm'))) return;
-    
+  const executeDelete = async (id: string) => {
     try {
       const res = await fetch(`/api/conversations/${id}`, {
         method: 'DELETE',
@@ -270,7 +279,7 @@ export function ConversationList({
                           className="h-6 w-6 p-0 hover:bg-destructive/10 transition-colors rounded"
                           onClick={(e) => {
                             e.stopPropagation();
-                            handleDelete(conv.id);
+                            setDeleteConfirmId(conv.id);
                           }}
                           title={tCommon('delete')}
                         >
@@ -285,6 +294,35 @@ export function ConversationList({
           )}
         </div>
       </ScrollArea>
+
+      <AlertDialog open={!!deleteConfirmId} onOpenChange={(open) => !open && setDeleteConfirmId(null)}>
+        <AlertDialogContent className="max-w-md border border-border bg-background text-foreground rounded-xl shadow-2xl">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-base font-bold text-foreground">
+              {tCommon('delete') || 'Delete'}
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-xs text-muted-foreground mt-1.5">
+              {t('deleteConfirm') || 'Are you sure you want to delete?'}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="gap-2 mt-4 flex justify-end">
+            <AlertDialogCancel className="h-8.5 text-xs font-semibold cursor-pointer hover:bg-accent border-border">
+              {tCommon('cancel') || 'Cancel'}
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (deleteConfirmId) {
+                  executeDelete(deleteConfirmId);
+                  setDeleteConfirmId(null);
+                }
+              }}
+              className="h-8.5 text-xs font-semibold bg-destructive text-destructive-foreground hover:bg-destructive/90 hover:scale-102 active:scale-98 transition-transform cursor-pointer"
+            >
+              {tCommon('delete') || 'Delete'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

@@ -183,6 +183,9 @@ export interface ApiInfo {
     color?: string;
     description?: string;
   };
+  platform?: string;
+  component?: string;
+  feature?: string;
   tags?: Array<{
     id: string;
     tagId: string;

@@ -44,12 +44,18 @@ export interface PlatformSettingsFormData {
   authTokenKey: string;
   authTokenValue: string;
 
+  // Token 自动获取配置
+  tokenLoginApiUrl: string;
+  tokenLoginMethod: string;
+  tokenLoginRequestHeaders: Record<string, string>;
+  tokenLoginRequestBody: Record<string, any>;
+  tokenResponsePath: string;
+
   // Session模式
   sessionEnabled: boolean;
   loginApiUrl: string;
   loginMethod: string;
   loginRequestHeaders: Record<string, string>;
   loginRequestBody: Record<string, any>;
-  sessionCookieName: string;
 }
 

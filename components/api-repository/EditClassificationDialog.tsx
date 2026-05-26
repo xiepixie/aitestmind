@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useTranslations } from 'next-intl';
+import { useToast } from '@/hooks/use-toast';
 import {
   Dialog,
   DialogContent,
@@ -43,6 +44,7 @@ export function EditClassificationDialog({
   onSuccess,
 }: EditClassificationDialogProps) {
   const t = useTranslations('apiRepository.editClassification');
+  const { toast } = useToast();
   
   const [newName, setNewName] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -81,7 +83,11 @@ export function EditClassificationDialog({
         throw new Error(result.error || t('updateFailed'));
       }
     } catch (error: any) {
-      alert(t('updateFailed') + ': ' + error.message);
+      toast({
+        variant: "destructive",
+        title: t('updateFailed') || 'Update Failed',
+        description: error.message,
+      });
     } finally {
       setIsSubmitting(false);
     }

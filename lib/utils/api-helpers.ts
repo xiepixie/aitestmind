@@ -63,6 +63,25 @@ export function getStatusColor(status: number): string {
   return 'bg-gray-500';
 }
 
+export function isStaticResource(api: {
+  path?: string;
+  url?: string;
+  resourceType?: string;
+  mimeType?: string;
+}): boolean {
+  const path = String(api.path || api.url || '').toLowerCase().split('?')[0];
+  const resourceType = String(api.resourceType || '').toLowerCase();
+  const mimeType = String(api.mimeType || '').toLowerCase();
+  return (
+    ['script', 'stylesheet', 'image', 'font', 'media'].includes(resourceType) ||
+    /\.(js|mjs|css|map|png|jpe?g|gif|webp|svg|ico|woff2?|ttf|otf|eot|mp4|webm|mp3|wav)$/i.test(path) ||
+    mimeType.startsWith('image/') ||
+    mimeType.startsWith('font/') ||
+    mimeType.includes('javascript') ||
+    mimeType.includes('text/css')
+  );
+}
+
 /**
  * 验证URL格式
  */

@@ -83,7 +83,7 @@ export async function POST(
         status: 'draft', // 复制的用例默认为草稿状态
         category: originalTestCase.category,
         tags: safeJsonStringify(parsedTags),
-        flowConfig: safeJsonStringify(cleanedFlowConfig),
+        flowConfig: safeJsonStringify(cleanedFlowConfig) || '{}',
         ...(userId && { createdBy: userId, updatedBy: userId }),
         steps: {
           create: originalTestCase.steps.map((step: any, index: number) => {
@@ -97,7 +97,7 @@ export async function POST(
               nodeId: step.nodeId,
               apiId: step.apiId,
               type: step.type || 'api',
-              config: safeJsonStringify(cleanedConfig),
+              config: safeJsonStringify(cleanedConfig) || '{}',
               positionX: step.positionX || 0,
               positionY: step.positionY || 0,
             };

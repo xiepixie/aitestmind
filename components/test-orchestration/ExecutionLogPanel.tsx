@@ -5,6 +5,7 @@ import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { CheckCircle2, XCircle, Loader2, AlertCircle, ChevronDown, ChevronRight } from 'lucide-react';
 import { getExecutorUrl } from '@/lib/config';
+import { useToast } from "@/hooks/use-toast";
 
 interface ParallelApiLog {
   apiId: string;
@@ -54,6 +55,7 @@ export default function ExecutionLogPanel({
   onNodeStatusUpdate,
   onStatsChange
 }: ExecutionLogPanelProps) {
+  const { toast } = useToast();
   const [stepLogs, setStepLogs] = useState<StepLog[]>([]);
   const [expandedSteps, setExpandedSteps] = useState<Set<number>>(new Set());
   const [stats, setStats] = useState({
@@ -142,7 +144,11 @@ export default function ExecutionLogPanel({
         }
         isExecutingRef.current = false;
         onExecutionComplete?.(false);
-        alert('连接超时：3分钟内没有收到服务器响应，请检查后端服务是否正常运行');
+        toast({
+          variant: "destructive",
+          title: "连接超时",
+          description: "3分钟内没有收到服务器响应，请检查后端服务是否正常运行",
+        });
       }, HEARTBEAT_TIMEOUT);
     };
     
@@ -302,7 +308,11 @@ export default function ExecutionLogPanel({
       }
       const executorUrl = getExecutorUrl();
       console.error('[SSE] 启动执行失败:', error);
-      alert(`执行失败: ${error.message}\n\n请检查：\n1. 后端执行器服务是否正常运行\n2. 执行器地址是否正确: ${executorUrl}\n3. 网络连接是否正常\n\n提示：\n- 本地开发: 运行 python3.12 executor/main.py\n- 服务器部署: 检查 NEXT_PUBLIC_EXECUTOR_URL 环境变量配置`);
+      toast({
+        variant: "destructive",
+        title: "执行失败",
+        description: `错误: ${error.message}\n请检查后端执行器服务、网络连接或环境变量配置。`,
+      });
       onExecutionComplete?.(false);
       isExecutingRef.current = false;
     }

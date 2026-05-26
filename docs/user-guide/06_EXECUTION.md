@@ -8,7 +8,7 @@
 
 ### 概述
 
-API 智能测试平台 提供强大的实时测试执行和监控能力，让您能够清晰地观察每个测试步骤的执行过程。
+SparkleTest 提供强大的实时测试执行和监控能力，让您能够清晰地观察每个测试步骤的执行过程。
 
 ### 主要特性
 
@@ -80,7 +80,7 @@ API 智能测试平台 提供强大的实时测试执行和监控能力，让您
 
 #### SSE 实时推送
 
-API 智能测试平台 使用 Server-Sent Events 技术实现：
+SparkleTest 使用 Server-Sent Events 技术实现：
 - 📡 零延迟状态更新
 - 🔄 自动重连机制
 - 💡 低资源占用
@@ -188,7 +188,7 @@ JSON Schema 验证
 
 ### 技术实现
 
-API 智能测试平台 的执行引擎：
+SparkleTest 的执行引擎：
 - **前端**：React + SSE 客户端
 - **后端**：Python FastAPI
 - **通信**：Server-Sent Events
@@ -206,7 +206,7 @@ API 智能测试平台 的执行引擎：
 
 ### Overview
 
-API 智能测试平台 provides powerful real-time test execution and monitoring capabilities, allowing you to clearly observe the execution process of each test step.
+SparkleTest provides powerful real-time test execution and monitoring capabilities, allowing you to clearly observe the execution process of each test step.
 
 ### Key Features
 
@@ -278,7 +278,7 @@ Visit `/execution` page to view:
 
 #### SSE Real-time Push
 
-API 智能测试平台 uses Server-Sent Events technology:
+SparkleTest uses Server-Sent Events technology:
 - 📡 Zero-latency status updates
 - 🔄 Automatic reconnection
 - 💡 Low resource usage
@@ -386,7 +386,7 @@ When tests fail:
 
 ### Technical Implementation
 
-API 智能测试平台's execution engine:
+SparkleTest's execution engine:
 - **Frontend**: React + SSE Client
 - **Backend**: Python FastAPI
 - **Communication**: Server-Sent Events

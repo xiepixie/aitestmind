@@ -21,7 +21,7 @@ export function LanguageToggle() {
 
   if (!mounted) {
     return (
-      <Button variant="ghost" size="icon">
+      <Button variant="ghost" size="sm" className="h-9 w-14 px-2">
         <Globe className="h-5 w-5" />
         <span className="sr-only">切换语言</span>
       </Button>
@@ -40,7 +40,8 @@ export function LanguageToggle() {
   return (
     <Button
       variant="ghost"
-      size="icon"
+      size="sm"
+      className="h-9 w-14 px-2 transition-colors"
       onClick={toggleLanguage}
       title={locale === "zh" ? "切换到英文" : "Switch to Chinese"}
     >

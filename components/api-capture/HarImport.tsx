@@ -1,7 +1,7 @@
 "use client";
 
 // 强制重编译 - v2.0
-import { useState, useMemo } from "react";
+import { useState, useMemo, useRef } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,12 +12,13 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { FileJson, Save, ChevronRight, CheckSquare, Square, Search, Filter } from "lucide-react";
+import { FileJson, Save, ChevronRight, CheckSquare, Square, Search, Filter, Upload } from "lucide-react";
 import { CapturedApi } from "@/types/har";
 import { useToast } from "@/hooks/use-toast";
 import { useTranslations } from "next-intl";
 import { parameterizePath } from "@/lib/path-parameterization";
 import { filterHeaders, filterResponseHeaders } from "@/lib/header-filter";
+import { isStaticResource } from "@/lib/utils/api-helpers";
 import { FourLayerSelector } from "@/components/api-repository/FourLayerSelector";
 import { 
   ApiConflictResolverDialog,
@@ -38,6 +39,9 @@ const METHOD_COLORS: Record<string, string> = {
   PATCH: 'bg-purple-500',
 };
 
+const HAR_PREVIEW_LIMIT = 20000;
+const SAVE_BATCH_SIZE = 20;
+
 export function HarImport({ isRecording, onImport }: HarImportProps) {
   const { toast } = useToast();
   const t = useTranslations('apiCapture');
@@ -48,6 +52,14 @@ export function HarImport({ isRecording, onImport }: HarImportProps) {
   const [step, setStep] = useState<'input' | 'select' | 'classify'>('input');
   const [parsedApis, setParsedApis] = useState<CapturedApi[]>([]);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [selectedFileName, setSelectedFileName] = useState('');
+  const [isDraggingFile, setIsDraggingFile] = useState(false);
+  const [saveStatus, setSaveStatus] = useState('');
+  const [includeStaticResources, setIncludeStaticResources] = useState(false);
+  const [saveProgress, setSaveProgress] = useState({ saved: 0, total: 0 });
+  const [lastFailedDetails, setLastFailedDetails] = useState<any[]>([]);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const harContentRef = useRef('');
   
   // 筛选状态
   const [searchTerm, setSearchTerm] = useState('');
@@ -76,9 +88,142 @@ export function HarImport({ isRecording, onImport }: HarImportProps) {
     return `${method}|${path}`;
   };
 
+  const getFallbackApiName = (api: Partial<CapturedApi>) => {
+    const method = String(api.method || 'GET').toUpperCase();
+    try {
+      const url = new URL(String(api.url || api.path || 'http://localhost/api'));
+      const segments = url.pathname.split('/').filter(Boolean);
+      return `${method} ${segments[segments.length - 1] || segments[segments.length - 2] || 'api'}`;
+    } catch {
+      const path = String(api.path || api.url || '/api');
+      const segments = path.split('?')[0].split('/').filter(Boolean);
+      return `${method} ${segments[segments.length - 1] || segments[segments.length - 2] || 'api'}`;
+    }
+  };
+
+  const normalizeImportedApis = (apis: CapturedApi[], options?: { includeStaticResources?: boolean }) => {
+    const seen = new Map<string, CapturedApi>();
+    let staticCount = 0;
+    let invalidCount = 0;
+    let duplicateCount = 0;
+
+    apis.forEach((api, index) => {
+      if (!api?.method || !api?.url || !api?.path) {
+        invalidCount += 1;
+        return;
+      }
+
+      const normalizedApi: CapturedApi = {
+        ...api,
+        id: api.id || `imported_${Date.now()}_${index}`,
+        method: String(api.method).toUpperCase(),
+        name: api.name?.trim() || getFallbackApiName(api),
+      };
+
+      if (!options?.includeStaticResources && isStaticResource(normalizedApi)) {
+        staticCount += 1;
+        return;
+      }
+
+      const key = getApiIdentityKey(normalizedApi);
+      if (seen.has(key)) {
+        duplicateCount += 1;
+      }
+      seen.set(key, normalizedApi);
+    });
+
+    return {
+      apis: Array.from(seen.values()),
+      staticCount,
+      invalidCount,
+      duplicateCount,
+    };
+  };
+
+  const saveApisInBatches = async (apis: any[]) => {
+    let savedCount = 0;
+    const failedDetails: any[] = [];
+    setLastFailedDetails([]);
+    setSaveProgress({ saved: 0, total: apis.length });
+
+    for (let start = 0; start < apis.length; start += SAVE_BATCH_SIZE) {
+      const batch = apis.slice(start, start + SAVE_BATCH_SIZE);
+      const batchNumber = Math.floor(start / SAVE_BATCH_SIZE) + 1;
+      const totalBatches = Math.ceil(apis.length / SAVE_BATCH_SIZE);
+      setSaveStatus(`${t('savingBatch')} ${batchNumber}/${totalBatches} (${Math.min(start + batch.length, apis.length)}/${apis.length})`);
+
+      try {
+        const response = await fetch('/api/api-library/save', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ apis: batch }),
+        });
+
+        const result = await response.json();
+        if (!response.ok || (!result.success && !result.failed)) {
+          throw new Error(result.error || t('saveFailed'));
+        }
+
+        savedCount += result.count || 0;
+        if (Array.isArray(result.failedDetails)) {
+          failedDetails.push(...result.failedDetails);
+        }
+      } catch (error: any) {
+        failedDetails.push(...batch.map(api => ({
+          api: api.name || `${api.method || 'UNKNOWN'} ${api.path || api.url || 'unknown'}`,
+          method: api.method,
+          path: api.path,
+          url: api.url,
+          error: error.message || t('saveFailed'),
+        })));
+      }
+
+      setSaveProgress({ saved: savedCount, total: apis.length });
+      await new Promise(resolve => setTimeout(resolve, 0));
+    }
+
+    setLastFailedDetails(failedDetails);
+    return {
+      success: savedCount > 0,
+      count: savedCount,
+      total: apis.length,
+      failed: failedDetails.length,
+      failedDetails,
+      error: failedDetails.length > 0 ? t('partialSaveFailed') : undefined,
+    };
+  };
+
+  const downloadFailedDetails = () => {
+    if (lastFailedDetails.length === 0) return;
+    const blob = new Blob([
+      JSON.stringify({
+        exportedAt: new Date().toISOString(),
+        total: lastFailedDetails.length,
+        failedDetails: lastFailedDetails,
+      }, null, 2),
+    ], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `har-import-failures-${new Date().toISOString().replace(/[:.]/g, '-')}.json`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  };
+
   const parseHarContent = (harText: string): CapturedApi[] => {
     try {
       const harData = JSON.parse(harText);
+
+      if (Array.isArray(harData.apis)) {
+        return harData.apis.map((api: CapturedApi, index: number) => ({
+          ...api,
+          id: api.id || `imported_${Date.now()}_${index}`,
+        }));
+      }
       
       // 解析HAR文件中的entries
       if (!harData.log || !harData.log.entries) {
@@ -198,13 +343,87 @@ export function HarImport({ isRecording, onImport }: HarImportProps) {
       
       return parsedApis;
     } catch (error) {
-      console.error(t('harParseError'), error);
       throw error;
     }
   };
 
+  const isHarFile = (file: File) => {
+    const fileName = file.name.toLowerCase();
+    return fileName.endsWith('.har') || fileName.endsWith('.json') || file.type === 'application/json';
+  };
+
+  const readHarFile = async (file: File) => {
+    if (!isHarFile(file)) {
+      toast({
+        variant: "destructive",
+        title: t('unsupportedFileType'),
+        description: t('pleaseSelectHarFile'),
+      });
+      return;
+    }
+
+    if (file.size === 0) {
+      toast({
+        variant: "destructive",
+        title: t('emptyContent'),
+        description: t('emptyHarFile'),
+      });
+      return;
+    }
+
+    try {
+      const text = await file.text();
+      if (!text.trim()) {
+        toast({
+          variant: "destructive",
+          title: t('emptyContent'),
+          description: t('emptyHarFile'),
+        });
+        return;
+      }
+
+      harContentRef.current = text;
+      setHarContent(
+        text.length > HAR_PREVIEW_LIMIT
+          ? `${text.slice(0, HAR_PREVIEW_LIMIT)}\n\n... ${t('harPreviewTruncated')}`
+          : text
+      );
+      setSelectedFileName(file.name);
+      toast({
+        title: t('fileLoaded'),
+        description: file.name,
+      });
+    } catch (error) {
+      console.error(t('fileReadFailed'), error);
+      toast({
+        variant: "destructive",
+        title: t('fileReadFailed'),
+        description: t('pleaseTryAgain'),
+      });
+    }
+  };
+
+  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) {
+      readHarFile(file);
+    }
+    event.target.value = '';
+  };
+
+  const handleDrop = (event: React.DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    setIsDraggingFile(false);
+    const file = event.dataTransfer.files?.[0];
+    if (file) {
+      readHarFile(file);
+    }
+  };
+
   const handleParse = () => {
-    if (!harContent.trim()) {
+    const contentToParse = harContentRef.current || harContent;
+
+    if (!contentToParse.trim()) {
       toast({
         variant: "destructive",
         title: t('emptyContent'),
@@ -215,7 +434,13 @@ export function HarImport({ isRecording, onImport }: HarImportProps) {
 
     try {
       // 解析HAR内容
-      const apis = parseHarContent(harContent);
+      const rawApis = parseHarContent(contentToParse);
+      const {
+        apis,
+        staticCount,
+        invalidCount,
+        duplicateCount,
+      } = normalizeImportedApis(rawApis, { includeStaticResources });
       
       if (apis.length === 0) {
         toast({
@@ -234,7 +459,7 @@ export function HarImport({ isRecording, onImport }: HarImportProps) {
       
       toast({
         title: t('parseSuccess'),
-        description: `${t('parsedCount')} ${apis.length} ${t('apiRequests')}`,
+        description: `${t('parsedCount')} ${apis.length} ${t('apiRequests')}，${t('filteredStaticCount')} ${staticCount}，${t('deduplicatedCount')} ${duplicateCount}，${t('invalidSkippedCount')} ${invalidCount}`,
       });
     } catch (error: any) {
       console.error(t('parseFailed'), error);
@@ -337,6 +562,7 @@ export function HarImport({ isRecording, onImport }: HarImportProps) {
     }
 
     setLoading(true);
+    setSaveStatus(t('checkingDuplicates'));
     try {
       // 保存选中的API到仓库，包含四层分类信息
       const apisWithClassification = selectedApis.map(api => ({
@@ -363,35 +589,34 @@ export function HarImport({ isRecording, onImport }: HarImportProps) {
         setPreparedApis(apisWithClassification);
         setShowConflictDialog(true);
         setLoading(false);
+        setSaveStatus('');
       } else {
         // 没有冲突，直接保存前先去重
+        setSaveStatus(t('deduplicatingApis'));
         const { deduplicated, duplicateCount } = deduplicateApis(apisWithClassification);
         
-        const response = await fetch('/api/api-library/save', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({ apis: deduplicated }),
-        });
-
-        const result = await response.json();
+        const result = await saveApisInBatches(deduplicated);
 
         if (result.success) {
           const dedupeInfo = duplicateCount > 0 
             ? `（已自动去除 ${duplicateCount} 个重复请求）` 
             : '';
+          const failedInfo = result.failed > 0
+            ? `，${t('failedCount')} ${result.failed}：${result.failedDetails?.slice(0, 3).map((item: any) => `${item.api || item.path || item.url}: ${item.error}`).join('；') || ''}`
+            : '';
           toast({
             title: t('saveSuccess'),
-            description: `${t('savedCount')} ${result.count} ${t('apisToRepo')}${dedupeInfo}`,
+            description: `${t('savedCount')} ${result.count}/${result.total || deduplicated.length} ${t('apisToRepo')}${dedupeInfo}${failedInfo}`,
           });
           
-          // 重置状态并关闭对话框
-          handleClose();
+          if (result.failed === 0) {
+            handleClose();
+          }
         } else {
           throw new Error(result.error || t('saveFailed'));
         }
         setLoading(false);
+        setSaveStatus('');
       }
     } catch (error: any) {
       console.error(t('saveFailed'), error);
@@ -401,12 +626,14 @@ export function HarImport({ isRecording, onImport }: HarImportProps) {
         description: error.message || t('pleaseTryAgainLater'),
       });
       setLoading(false);
+      setSaveStatus('');
     }
   };
 
   // 处理冲突解决
   const handleConflictResolve = async (decisions: ConflictDecision[]) => {
     setLoading(true);
+    setSaveStatus(t('deduplicatingApis'));
     setShowConflictDialog(false);
     
     try {
@@ -482,24 +709,16 @@ export function HarImport({ isRecording, onImport }: HarImportProps) {
       console.log(`📝 [去重详情] 覆盖: ${deduplicatedApis.filter((a: any) => a._overwrite).length} 个, 创建: ${deduplicatedApis.filter((a: any) => !a._overwrite).length} 个\n`);
 
       if (deduplicatedApis.length > 0) {
-        const response = await fetch('/api/api-library/save', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({ apis: deduplicatedApis }),
-        });
-
-        const result = await response.json();
+        const result = await saveApisInBatches(deduplicatedApis);
 
         if (result.success) {
           // 检查是否有失败的API
           if (result.failed && result.failed > 0) {
             // 部分成功
-            const failedNames = result.failedDetails?.map((f: any) => f.api).join(', ') || '';
+            const failedNames = result.failedDetails?.slice(0, 3).map((f: any) => `${f.api}: ${f.error}`).join('；') || '';
             toast({
               title: t('saveSuccess'),
-              description: `成功保存 ${result.count} 个API，${result.failed} 个失败${failedNames ? `（${failedNames}）` : ''}`,
+              description: `${t('savedCount')} ${result.count}/${result.total || deduplicatedApis.length} ${t('apisToRepo')}，${t('failedCount')} ${result.failed}${failedNames ? `：${failedNames}` : ''}`,
               variant: 'default',
             });
             console.error('保存失败的API:', result.failedDetails);
@@ -514,8 +733,9 @@ export function HarImport({ isRecording, onImport }: HarImportProps) {
             });
           }
           
-          // 重置状态并关闭对话框
-          handleClose();
+          if (result.failed === 0) {
+            handleClose();
+          }
         } else {
           throw new Error(result.error || t('saveFailed'));
         }
@@ -539,6 +759,7 @@ export function HarImport({ isRecording, onImport }: HarImportProps) {
       });
     } finally {
       setLoading(false);
+      setSaveStatus('');
     }
   };
 
@@ -553,6 +774,13 @@ export function HarImport({ isRecording, onImport }: HarImportProps) {
   const handleClose = () => {
     setDialogOpen(false);
     setHarContent('');
+    harContentRef.current = '';
+    setSelectedFileName('');
+    setIsDraggingFile(false);
+    setSaveStatus('');
+    setSaveProgress({ saved: 0, total: 0 });
+    setLastFailedDetails([]);
+    setIncludeStaticResources(false);
     setParsedApis([]);
     setSelectedIds(new Set());
     setStep('input');
@@ -692,9 +920,66 @@ export function HarImport({ isRecording, onImport }: HarImportProps) {
               <div className="space-y-4 py-4 flex-1 overflow-hidden flex flex-col">
                 <div className="space-y-2 flex-1 flex flex-col min-h-0">
                   <Label>{t('harContent')}</Label>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept=".har,.json,application/json"
+                    className="hidden"
+                    onChange={handleFileChange}
+                  />
+                  <div
+                    className={`rounded-md border border-dashed p-4 text-center transition-colors ${
+                      isDraggingFile
+                        ? 'border-primary bg-primary/5'
+                        : 'border-muted-foreground/25 hover:border-primary/50 hover:bg-muted/40'
+                    }`}
+                    onDragOver={(event) => {
+                      event.preventDefault();
+                      setIsDraggingFile(true);
+                    }}
+                    onDragLeave={() => setIsDraggingFile(false)}
+                    onDrop={handleDrop}
+                  >
+                    <Upload className="mx-auto h-6 w-6 text-muted-foreground" />
+                    <p className="mt-2 text-sm font-medium">{t('dropHarFileHere')}</p>
+                    <p className="mt-1 text-xs text-muted-foreground">{t('supportHarJsonFile')}</p>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="mt-3"
+                      onClick={() => fileInputRef.current?.click()}
+                    >
+                      {t('selectHarFile')}
+                    </Button>
+                    {selectedFileName && (
+                      <p className="mt-2 text-xs text-muted-foreground">
+                        {t('selectedFile')}: {selectedFileName}
+                      </p>
+                    )}
+                  </div>
+                  <div className="flex items-start gap-2 rounded-md border p-3">
+                    <Checkbox
+                      id="include-static-resources"
+                      checked={includeStaticResources}
+                      onCheckedChange={(checked) => setIncludeStaticResources(checked === true)}
+                    />
+                    <div className="space-y-1 leading-none">
+                      <Label htmlFor="include-static-resources" className="cursor-pointer">
+                        {t('includeStaticResources')}
+                      </Label>
+                      <p className="text-xs text-muted-foreground">
+                        {t('includeStaticResourcesDesc')}
+                      </p>
+                    </div>
+                  </div>
                   <Textarea
                     value={harContent}
-                    onChange={(e) => setHarContent(e.target.value)}
+                    onChange={(e) => {
+                      harContentRef.current = '';
+                      setSelectedFileName('');
+                      setHarContent(e.target.value);
+                    }}
                     placeholder={`${t('pasteHarPlaceholder')}\n\n${t('harImportInstructions')}\n${t('harStep1')}\n${t('harStep2')}\n${t('harStep3')}\n${t('harStep4')}`}
                     className="font-mono text-xs flex-1 resize-none"
                   />
@@ -841,7 +1126,31 @@ export function HarImport({ isRecording, onImport }: HarImportProps) {
           )}
 
           <div className="px-6 py-4 border-t border-[#e5e7eb] dark:border-[#4b5563] bg-background">
+            {loading && saveStatus && (
+              <div className="mb-3 space-y-2">
+                <div className="h-2 overflow-hidden rounded-full bg-muted">
+                  <div
+                    className="h-full rounded-full bg-primary transition-all"
+                    style={{
+                      width: saveProgress.total > 0
+                        ? `${Math.max(5, Math.round((saveProgress.saved / saveProgress.total) * 100))}%`
+                        : '50%',
+                    }}
+                  />
+                </div>
+                <p className="text-xs text-muted-foreground">{saveStatus}</p>
+              </div>
+            )}
             <DialogFooter>
+              {lastFailedDetails.length > 0 && !loading && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={downloadFailedDetails}
+                >
+                  {t('downloadFailedDetails')}
+                </Button>
+              )}
               <Button
                 type="button"
                 variant="outline"

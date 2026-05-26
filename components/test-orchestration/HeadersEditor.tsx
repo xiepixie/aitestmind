@@ -14,7 +14,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { ParamValue } from '@/types/test-case';
-import { Node } from '@xyflow/react';
+import type { Node } from '@xyflow/react';
 import VariableSelector from './VariableSelector';
 import { cn } from '@/lib/utils';
 
@@ -53,7 +53,7 @@ export default function HeadersEditor({
     const handleClickOutside = (event: MouseEvent) => {
       if (showVarSelector) {
         const ref = varSelectorRefs.current[showVarSelector];
-        if (ref && !ref.contains(event.target as Node)) {
+        if (ref && event.target instanceof Node && !ref.contains(event.target)) {
           setShowVarSelector(null);
         }
       }

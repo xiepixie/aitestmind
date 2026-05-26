@@ -105,7 +105,7 @@ A: 参考 [完整部署指南](DEPLOYMENT_GUIDE.md) 中的备份策略章节。
 
 ## English
 
-This directory contains all deployment-related documentation for API 智能测试平台.
+This directory contains all deployment-related documentation for SparkleTest.
 
 ### 📚 Documentation List
 

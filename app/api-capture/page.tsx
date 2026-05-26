@@ -2,9 +2,12 @@
 
 import { useState, useCallback, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
 import { Download } from "lucide-react";
 import { CapturedApi, RecordingSession } from "@/types/har";
-import { downloadHarFile } from "@/lib/utils/api-helpers";
+import { downloadHarFile, isStaticResource } from "@/lib/utils/api-helpers";
 import { useRecordingPolling } from "@/hooks/useRecordingPolling";
 import { useRecordingSSE } from "@/hooks/useRecordingSSE";
 import { RecordingSection } from "@/components/api-capture/RecordingSection";
@@ -29,8 +32,11 @@ export default function ApiCapturePage() {
   const [selectedApi, setSelectedApi] = useState<CapturedApi | null>(null);
   const [detailDialogOpen, setDetailDialogOpen] = useState(false);
   const [saveDialogOpen, setSaveDialogOpen] = useState(false);
+  const [exportDialogOpen, setExportDialogOpen] = useState(false);
+  const [excludeStaticResourcesOnExport, setExcludeStaticResourcesOnExport] = useState(false);
   const [apisToSave, setApisToSave] = useState<CapturedApi[]>([]);
   const [isRestoring, setIsRestoring] = useState(true);
+  const restorationInProgress = useRef(false); // 防止并发恢复
 
   // 使用 ref 保存最新的 session，避免 useCallback 依赖变化导致 SSE 连接重建
   const sessionRef = useRef<RecordingSession | null>(null);
@@ -44,6 +50,14 @@ export default function ApiCapturePage() {
   // 注意：只在用户主动刷新页面时执行（组件首次挂载），不会自动触发
   useEffect(() => {
     const restoreRecordingState = async () => {
+      // 防止并发执行
+      if (restorationInProgress.current) {
+        console.log('⚠️ 恢复已在进行中，跳过本次执行');
+        return;
+      }
+      
+      restorationInProgress.current = true;
+      
       try {
         let foundActiveSession = false;
         
@@ -100,6 +114,7 @@ export default function ApiCapturePage() {
       } catch (error) {
         console.error('状态恢复失败:', error);
       } finally {
+        restorationInProgress.current = false;
         setIsRestoring(false);
       }
     };
@@ -146,6 +161,14 @@ export default function ApiCapturePage() {
       // 会话状态更新（暂停/继续等）
       setSession(updatedSession);
       localStorage.setItem(RECORDING_SESSION_KEY, JSON.stringify(updatedSession));
+      
+      // 如果会话状态变为 stopped，说明录制已结束（可能是浏览器关闭）
+      if (updatedSession.status === 'stopped') {
+        setIsRecording(false);
+        localStorage.removeItem(RECORDING_STATE_KEY);
+        localStorage.removeItem(RECORDING_SESSION_KEY);
+        console.log('🛑 录制已结束（状态：stopped）');
+      }
     }, []), // ✅ 空依赖，函数引用稳定
   });
 
@@ -307,7 +330,22 @@ export default function ApiCapturePage() {
       if (data.success) {
         setIsRecording(false);
         setSession(data.session);
-        setCapturedApis(data.summaries || []);
+        
+        // 逻辑优化：停止录制时，保留客户端已累积录制的 API。
+        // 如果后端返回了有效的 summaries，则将其进行去重合并，防止丢数据或意外清空！
+        if (data.summaries && data.summaries.length > 0) {
+          setCapturedApis(prev => {
+            const merged = [...prev];
+            data.summaries.forEach((newApi: any) => {
+              if (!merged.some(api => api.id === newApi.id)) {
+                merged.push(newApi);
+              }
+            });
+            return merged.sort((a, b) => 
+              new Date(b.startedDateTime).getTime() - new Date(a.startedDateTime).getTime()
+            );
+          });
+        }
         
         // 清除 localStorage 中的录制状态
         localStorage.removeItem(RECORDING_STATE_KEY);
@@ -432,13 +470,18 @@ export default function ApiCapturePage() {
     setCapturedApis(prev => prev.filter((_, i) => i !== index));
   };
 
+  const handleDeleteSelectedApis = (apiIds: string[]) => {
+    const idSet = new Set(apiIds);
+    setCapturedApis(prev => prev.filter(api => !idSet.has(api.id)));
+  };
+
   /**
    * 清空所有采集的API
    */
   const handleClearAll = async () => {
-    if (confirm(t('clearConfirm'))) {
-      // 清空前端状态
-      setCapturedApis([]);
+    // 逻辑优化：清空确认对话框已下沉并委托给 ApiList 统一渲染 AlertDialog 弹窗，此处直接执行清空动作。
+    // 清空前端状态
+    setCapturedApis([]);
       
       // 如果有活跃的录制会话，清空后端捕获数据
       if (session && isRecording) {
@@ -464,7 +507,6 @@ export default function ApiCapturePage() {
           console.error('清空后端数据出错:', error);
         }
       }
-    }
   };
 
   /**
@@ -480,6 +522,51 @@ export default function ApiCapturePage() {
       return;
     }
 
+    setExportDialogOpen(true);
+  };
+
+  const filterHarDataStaticResources = (harData: any) => {
+    if (!excludeStaticResourcesOnExport) {
+      return harData;
+    }
+
+    if (harData?.log?.entries && Array.isArray(harData.log.entries)) {
+      return {
+        ...harData,
+        log: {
+          ...harData.log,
+          entries: harData.log.entries.filter((entry: any) => {
+            const url = entry?.request?.url || '';
+            let path = url;
+            try {
+              const parsedUrl = new URL(url);
+              path = parsedUrl.pathname + parsedUrl.search;
+            } catch {
+              path = url;
+            }
+
+            return !isStaticResource({
+              path,
+              url,
+              resourceType: entry?._resourceType,
+              mimeType: entry?.response?.content?.mimeType,
+            });
+          }),
+        },
+      };
+    }
+
+    if (Array.isArray(harData?.apis)) {
+      return {
+        ...harData,
+        apis: harData.apis.filter((api: CapturedApi) => !isStaticResource(api)),
+      };
+    }
+
+    return harData;
+  };
+
+  const handleConfirmExportApis = async () => {
     try {
       // 如果有录制会话，从后端获取完整的HAR数据
       if (session) {
@@ -487,23 +574,25 @@ export default function ApiCapturePage() {
         const data = await response.json();
         
         if (data.success && data.harData) {
-          downloadHarFile(data.harData);
+          downloadHarFile(filterHarDataStaticResources(data.harData));
           toast({
             variant: "success",
             title: t('exportSuccess'),
             description: t('harFileDownloaded'),
           });
+          setExportDialogOpen(false);
           return;
         }
       }
       
       // 否则只导出当前的API列表
-      downloadHarFile({ apis: capturedApis });
+      downloadHarFile(filterHarDataStaticResources({ apis: capturedApis }));
       toast({
         variant: "success",
         title: t('exportSuccess'),
         description: t('apiDataExported'),
       });
+      setExportDialogOpen(false);
     } catch (error) {
       console.error(t('exportFailed'), error);
       toast({
@@ -638,6 +727,7 @@ export default function ApiCapturePage() {
       <ApiList
         apis={capturedApis}
         onDelete={handleDeleteApi}
+        onDeleteSelected={handleDeleteSelectedApis}
         onClearAll={handleClearAll}
         onViewDetail={handleViewDetail}
         onBatchSave={handleOpenBatchSave}
@@ -657,6 +747,39 @@ export default function ApiCapturePage() {
         onOpenChange={setSaveDialogOpen}
         onSave={handleBatchSave}
       />
+
+      <Dialog open={exportDialogOpen} onOpenChange={setExportDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t('exportOptions')}</DialogTitle>
+            <DialogDescription>{t('exportOptionsDesc')}</DialogDescription>
+          </DialogHeader>
+          <div className="flex items-start gap-3 rounded-md border p-3">
+            <Checkbox
+              id="exclude-static-resources-export"
+              checked={excludeStaticResourcesOnExport}
+              onCheckedChange={(checked) => setExcludeStaticResourcesOnExport(checked === true)}
+            />
+            <div className="space-y-1 leading-none">
+              <Label htmlFor="exclude-static-resources-export" className="cursor-pointer">
+                {t('excludeStaticResourcesOnExport')}
+              </Label>
+              <p className="text-sm text-muted-foreground">
+                {t('excludeStaticResourcesOnExportDesc')}
+              </p>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setExportDialogOpen(false)}>
+              {tCommon('cancel')}
+            </Button>
+            <Button onClick={handleConfirmExportApis}>
+              <Download className="mr-2 h-4 w-4" />
+              {tCommon('export')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

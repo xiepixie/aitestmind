@@ -514,9 +514,9 @@ export function FourLayerTree({
   };
 
   return (
-    <div className="h-full flex flex-col border-r border-[#e5e7eb] dark:border-[#4b5563] bg-muted/10 overflow-visible">
+    <div className="h-full flex flex-col border-r border-border bg-muted/10 overflow-visible">
       {/* 头部 */}
-      <div className="p-4 border-b border-[#e5e7eb] dark:border-[#4b5563]">
+      <div className="p-4 border-b border-border">
         <div className="flex items-center justify-between mb-4">
           <h3 className="font-semibold text-lg">{t('title')}</h3>
           {onCreateCategory && (

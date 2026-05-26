@@ -7,6 +7,16 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { useTranslations } from 'next-intl';
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import {
   Select,
   SelectContent,
   SelectItem,
@@ -86,6 +96,11 @@ export default function ApiRepositoryPage() {
   const [editingApi, setEditingApi] = useState<any>(null);
   const [apiCreateDialogOpen, setApiCreateDialogOpen] = useState(false);
   const [createClassificationDialogOpen, setCreateClassificationDialogOpen] = useState(false);
+  
+  // AlertDialog state mappings
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [confirmType, setConfirmType] = useState<'batchDelete' | 'deleteCategory'>('batchDelete');
+  const [targetCategoryNode, setTargetCategoryNode] = useState<any>(null);
   const [createParentContext, setCreateParentContext] = useState<{platform?: string; component?: string; feature?: string} | undefined>(undefined);
   const [editClassificationDialogOpen, setEditClassificationDialogOpen] = useState(false);
   const [editingNode, setEditingNode] = useState<any>(null);
@@ -320,7 +335,7 @@ export default function ApiRepositoryPage() {
   };
 
   // 批量删除选中的API
-  const handleBatchDelete = async () => {
+  const handleBatchDelete = () => {
     if (selectedApiIds.size === 0) {
       toast({
         title: '请先选择要删除的API',
@@ -328,11 +343,11 @@ export default function ApiRepositoryPage() {
       });
       return;
     }
+    setConfirmType('batchDelete');
+    setConfirmOpen(true);
+  };
 
-    if (!confirm(`确认删除选中的 ${selectedApiIds.size} 个API吗？此操作不可恢复！`)) {
-      return;
-    }
-
+  const executeBatchDelete = async () => {
     try {
       const deletePromises = Array.from(selectedApiIds).map(apiId =>
         fetch(`/api/api-library/apis/${apiId}`, {
@@ -398,14 +413,30 @@ export default function ApiRepositoryPage() {
   };
 
   // 处理删除分类
-  const handleDeleteCategory = async (node: any) => {
+  const handleDeleteCategory = (node: any) => {
+    const defaultTexts = {
+      platform: ['Default Category', '默认分类', 'Uncategorized', '未分类'],
+      component: ['Uncategorized', '未分类'],
+      feature: ['Other', '其他'],
+    };
+    const platform = defaultTexts.platform.includes(node.fullPath.platform) ? null : node.fullPath.platform;
+    if (platform === null) {
+      toast({
+        title: '无法删除',
+        description: '无法删除未分类，这是系统预留的分类',
+        variant: 'destructive',
+      });
+      return;
+    }
+    setConfirmType('deleteCategory');
+    setTargetCategoryNode(node);
+    setConfirmOpen(true);
+  };
+
+  const executeDeleteCategory = async (node: any) => {
     const categoryName = node.name;
     const categoryType = node.type === 'platform' ? '平台' : node.type === 'component' ? '组件' : '功能';
     
-    if (!confirm(`确定要删除 ${categoryType} "${categoryName}" 吗？\n\n该分类下的所有 API 将被移动到"未分类"中。`)) {
-      return;
-    }
-
     try {
       // 🔧 将默认分类文本转换为对应的实际值（null）
       // 这些默认文本是前端显示用的占位符，数据库中实际存储为 null
@@ -420,16 +451,6 @@ export default function ApiRepositoryPage() {
       const platform = defaultTexts.platform.includes(node.fullPath.platform) ? null : node.fullPath.platform;
       const component = defaultTexts.component.includes(node.fullPath.component) ? null : node.fullPath.component;
       const feature = defaultTexts.feature.includes(node.fullPath.feature) ? null : node.fullPath.feature;
-
-      // 禁止删除纯默认分类（platform 为 null）
-      if (platform === null) {
-        toast({
-          title: '无法删除',
-          description: '无法删除未分类，这是系统预留的分类',
-          variant: 'destructive',
-        });
-        return;
-      }
 
       // 删除占位 API
       const response = await fetch('/api/api-library/delete-classification', {
@@ -460,6 +481,16 @@ export default function ApiRepositoryPage() {
         variant: 'destructive',
       });
     }
+  };
+
+  const handleConfirmAction = () => {
+    if (confirmType === 'batchDelete') {
+      executeBatchDelete();
+    } else if (confirmType === 'deleteCategory' && targetCategoryNode) {
+      executeDeleteCategory(targetCategoryNode);
+    }
+    setConfirmOpen(false);
+    setTargetCategoryNode(null);
   };
 
   return (
@@ -494,7 +525,7 @@ export default function ApiRepositoryPage() {
       {/* 右侧内容区 */}
       <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
         {/* 顶部工具栏：单行布局，左侧统计+搜索，右侧操作按钮分组 */}
-        <div className="p-4 border-b border-[#e5e7eb] dark:border-[#4b5563] bg-background">
+        <div className="p-4 border-b border-border bg-background">
           <div className="flex flex-wrap items-center gap-3">
             {/* 左侧：统计与搜索 */}
             <div className="flex items-center gap-3 min-w-0 flex-1">
@@ -537,7 +568,7 @@ export default function ApiRepositoryPage() {
 
             {/* 右侧：操作按钮（批量操作 | 主操作） */}
             <div className="flex items-center gap-2 shrink-0">
-              <div className="flex items-center gap-2 border-r border-[#e5e7eb] dark:border-[#4b5563] pr-2">
+              <div className="flex items-center gap-2 border-r border-border pr-2">
                 <Button onClick={handleSelectAll} variant="outline" size="sm" className="h-9">
                   {selectedApiIds.size === apis.length && apis.length > 0 ? (
                     <>
@@ -757,7 +788,7 @@ export default function ApiRepositoryPage() {
 
         {/* 分页 */}
         {apis.length > 0 && (
-          <div className="p-6 border-t border-[#e5e7eb] dark:border-[#4b5563] bg-background">
+          <div className="p-6 border-t border-border bg-background">
             <div className="flex items-center justify-between">
               <p className="text-sm text-muted-foreground">
                 {t('pageInfo')} {pagination.page} {t('pageOf')} {pagination.totalPages} {t('totalPages')}
@@ -871,6 +902,34 @@ export default function ApiRepositoryPage() {
         referencingTestCases={referencingTestCases}
         totalReferences={totalReferences}
       />
+
+      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <AlertDialogContent className="max-w-md border border-border bg-background text-foreground rounded-xl shadow-2xl">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-base font-bold text-foreground">
+              {confirmType === 'batchDelete' ? '批量删除' : '删除分类'}
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-xs text-muted-foreground mt-1.5 font-sans leading-relaxed">
+              {confirmType === 'batchDelete' 
+                ? `确认删除选中的 ${selectedApiIds.size} 个API吗？此操作不可恢复！` 
+                : targetCategoryNode 
+                  ? `确定要删除 ${targetCategoryNode.type === 'platform' ? '平台' : targetCategoryNode.type === 'component' ? '组件' : '功能'} "${targetCategoryNode.name}" 吗？\n\n该分类下的所有 API 将被移动到"未分类"中。` 
+                  : ''}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="gap-2 mt-4 flex justify-end">
+            <AlertDialogCancel className="h-8.5 text-xs font-semibold cursor-pointer hover:bg-accent border-border">
+              {tCommon('cancel')}
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleConfirmAction}
+              className="h-8.5 text-xs font-semibold bg-destructive text-destructive-foreground hover:bg-destructive/90 hover:scale-102 active:scale-98 transition-transform cursor-pointer"
+            >
+              {confirmType === 'batchDelete' ? '确认删除' : '确认删除'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

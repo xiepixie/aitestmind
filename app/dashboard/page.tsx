@@ -110,31 +110,31 @@ export default function Home() {
       completed: { 
         text: t('statusPassed'), 
         color: 'text-emerald-600 dark:text-emerald-400', 
-        bgColor: 'bg-emerald-100 dark:bg-emerald-900/30',
+        bgColor: 'bg-emerald-500/10 dark:bg-emerald-500/20 hover:bg-emerald-500/20 dark:hover:bg-emerald-500/30 transition-all duration-200 cursor-pointer active:scale-95',
         icon: <CheckCircle2 className="h-4 w-4" />
       },
       failed: { 
         text: t('statusFailed'), 
         color: 'text-rose-600 dark:text-rose-400', 
-        bgColor: 'bg-rose-100 dark:bg-rose-900/30',
+        bgColor: 'bg-rose-500/10 dark:bg-rose-500/20 hover:bg-rose-500/20 dark:hover:bg-rose-500/30 transition-all duration-200 cursor-pointer active:scale-95',
         icon: <XCircle className="h-4 w-4" />
       },
       running: { 
         text: t('statusRunning'), 
         color: 'text-blue-600 dark:text-blue-400', 
-        bgColor: 'bg-blue-100 dark:bg-blue-900/30',
+        bgColor: 'bg-blue-500/10 dark:bg-blue-500/20 hover:bg-blue-500/20 dark:hover:bg-blue-500/30 transition-all duration-200 cursor-pointer active:scale-95',
         icon: <Play className="h-4 w-4" />
       },
       pending: { 
         text: t('statusPending'), 
         color: 'text-amber-600 dark:text-amber-400', 
-        bgColor: 'bg-amber-100 dark:bg-amber-900/30',
+        bgColor: 'bg-amber-500/10 dark:bg-amber-500/20 hover:bg-amber-500/20 dark:hover:bg-amber-500/30 transition-all duration-200 cursor-pointer active:scale-95',
         icon: <Clock className="h-4 w-4" />
       },
       stopped: { 
         text: t('statusStopped'), 
         color: 'text-gray-600 dark:text-gray-400', 
-        bgColor: 'bg-gray-100 dark:bg-gray-800/30',
+        bgColor: 'bg-gray-500/10 dark:bg-gray-500/20 hover:bg-gray-500/20 dark:hover:bg-gray-500/30 transition-all duration-200 cursor-pointer active:scale-95',
         icon: <AlertTriangle className="h-4 w-4" />
       }
     };
@@ -222,7 +222,7 @@ export default function Home() {
               <span className="text-primary"> !</span>
             </h1>
             <p className="text-muted-foreground">
-              {locale === 'zh' ? '欢迎回到 API 智能测试平台，这是您的测试概览' : 'Welcome back to the API Testing Platform, here is your test overview'}
+              {locale === 'zh' ? '欢迎回到 SparkleTest AI智能体测试平台，这是您的测试概览' : 'Welcome back to SparkleTest AI Agent Testing Platform, here is your test overview'}
             </p>
           </div>
           
@@ -240,7 +240,7 @@ export default function Home() {
       {/* 统计卡片 */}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         {/* API总数卡片 */}
-        <Card className="relative overflow-hidden border-0 bg-gradient-to-br from-violet-500/10 via-violet-500/5 to-transparent hover:shadow-lg transition-all duration-300 group">
+        <Card className="relative overflow-hidden border border-violet-500/10 dark:border-violet-500/20 bg-gradient-to-br from-violet-500/10 via-violet-500/5 to-transparent hover:shadow-lg transition-all duration-300 group">
           <div className="absolute top-0 right-0 w-24 h-24 bg-violet-500/10 rounded-full blur-2xl group-hover:w-32 group-hover:h-32 transition-all duration-500" />
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground">
@@ -254,12 +254,12 @@ export default function Home() {
             <div className="text-3xl font-bold tracking-tight">{stats.apiCount.total}</div>
             <div className="flex items-center gap-2">
               {stats.apiCount.weekGrowth >= 0 ? (
-                <Badge variant="secondary" className="bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400 border-0">
+                <Badge variant="outline" className="bg-emerald-500/10 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20 dark:hover:bg-emerald-500/30 border-0 transition-all duration-200 cursor-pointer active:scale-95 font-medium">
                   <TrendingUp className="h-3 w-3 mr-1" />
                   +{stats.apiCount.weekGrowth}
                 </Badge>
               ) : (
-                <Badge variant="secondary" className="bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-400 border-0">
+                <Badge variant="outline" className="bg-rose-500/10 dark:bg-rose-500/20 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20 dark:hover:bg-rose-500/30 border-0 transition-all duration-200 cursor-pointer active:scale-95 font-medium">
                   <TrendingDown className="h-3 w-3 mr-1" />
                   {stats.apiCount.weekGrowth}
                 </Badge>
@@ -270,7 +270,7 @@ export default function Home() {
         </Card>
         
         {/* 测试用例卡片 */}
-        <Card className="relative overflow-hidden border-0 bg-gradient-to-br from-blue-500/10 via-blue-500/5 to-transparent hover:shadow-lg transition-all duration-300 group">
+        <Card className="relative overflow-hidden border border-blue-500/10 dark:border-blue-500/20 bg-gradient-to-br from-blue-500/10 via-blue-500/5 to-transparent hover:shadow-lg transition-all duration-300 group">
           <div className="absolute top-0 right-0 w-24 h-24 bg-blue-500/10 rounded-full blur-2xl group-hover:w-32 group-hover:h-32 transition-all duration-500" />
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground">
@@ -284,12 +284,12 @@ export default function Home() {
             <div className="text-3xl font-bold tracking-tight">{stats.testCaseCount.total}</div>
             <div className="flex items-center gap-2">
               {stats.testCaseCount.weekGrowth >= 0 ? (
-                <Badge variant="secondary" className="bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400 border-0">
+                <Badge variant="outline" className="bg-emerald-500/10 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20 dark:hover:bg-emerald-500/30 border-0 transition-all duration-200 cursor-pointer active:scale-95 font-medium">
                   <TrendingUp className="h-3 w-3 mr-1" />
                   +{stats.testCaseCount.weekGrowth}
                 </Badge>
               ) : (
-                <Badge variant="secondary" className="bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-400 border-0">
+                <Badge variant="outline" className="bg-rose-500/10 dark:bg-rose-500/20 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20 dark:hover:bg-rose-500/30 border-0 transition-all duration-200 cursor-pointer active:scale-95 font-medium">
                   <TrendingDown className="h-3 w-3 mr-1" />
                   {stats.testCaseCount.weekGrowth}
                 </Badge>
@@ -300,7 +300,7 @@ export default function Home() {
         </Card>
         
         {/* 成功率卡片 */}
-        <Card className="relative overflow-hidden border-0 bg-gradient-to-br from-emerald-500/10 via-emerald-500/5 to-transparent hover:shadow-lg transition-all duration-300 group">
+        <Card className="relative overflow-hidden border border-emerald-500/10 dark:border-emerald-500/20 bg-gradient-to-br from-emerald-500/10 via-emerald-500/5 to-transparent hover:shadow-lg transition-all duration-300 group">
           <div className="absolute top-0 right-0 w-24 h-24 bg-emerald-500/10 rounded-full blur-2xl group-hover:w-32 group-hover:h-32 transition-all duration-500" />
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground">
@@ -317,12 +317,12 @@ export default function Home() {
             </div>
             <div className="flex items-center gap-2">
               {parseFloat(stats.successRate.change) >= 0 ? (
-                <Badge variant="secondary" className="bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400 border-0">
+                <Badge variant="outline" className="bg-emerald-500/10 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20 dark:hover:bg-emerald-500/30 border-0 transition-all duration-200 cursor-pointer active:scale-95 font-medium">
                   <TrendingUp className="h-3 w-3 mr-1" />
                   +{stats.successRate.change}%
                 </Badge>
               ) : (
-                <Badge variant="secondary" className="bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-400 border-0">
+                <Badge variant="outline" className="bg-rose-500/10 dark:bg-rose-500/20 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20 dark:hover:bg-rose-500/30 border-0 transition-all duration-200 cursor-pointer active:scale-95 font-medium">
                   <TrendingDown className="h-3 w-3 mr-1" />
                   {stats.successRate.change}%
                 </Badge>
@@ -333,8 +333,14 @@ export default function Home() {
         </Card>
         
         {/* 失败用例卡片 */}
-        <Card className="relative overflow-hidden border-0 bg-gradient-to-br from-rose-500/10 via-rose-500/5 to-transparent hover:shadow-lg transition-all duration-300 group">
-          <div className="absolute top-0 right-0 w-24 h-24 bg-rose-500/10 rounded-full blur-2xl group-hover:w-32 group-hover:h-32 transition-all duration-500" />
+        <Card className={`relative overflow-hidden border bg-gradient-to-br transition-all duration-300 group ${
+          stats.failedCases.count > 0 
+            ? 'border-rose-500/10 dark:border-rose-500/20 from-rose-500/10 via-rose-500/5 to-transparent hover:shadow-lg shadow-rose-500/5' 
+            : 'border-emerald-500/10 dark:border-emerald-500/20 from-emerald-500/10 via-emerald-500/5 to-transparent hover:shadow-lg shadow-emerald-500/5'
+        }`}>
+          <div className={`absolute top-0 right-0 w-24 h-24 rounded-full blur-2xl group-hover:w-32 group-hover:h-32 transition-all duration-500 ${
+            stats.failedCases.count > 0 ? 'bg-rose-500/10' : 'bg-emerald-500/10'
+          }`} />
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground">
               {t('failedCases')}
@@ -351,12 +357,12 @@ export default function Home() {
             <div className="text-3xl font-bold tracking-tight">{stats.failedCases.count}</div>
             <div className="flex items-center gap-2">
               {stats.failedCases.count > 0 ? (
-                <Badge variant="secondary" className="bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-400 border-0">
+                <Badge variant="outline" className="bg-rose-500/10 dark:bg-rose-500/20 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20 dark:hover:bg-rose-500/30 border-0 transition-all duration-200 cursor-pointer active:scale-95 font-medium">
                   <AlertTriangle className="h-3 w-3 mr-1" />
                   {t('needAttention')}
                 </Badge>
               ) : (
-                <Badge variant="secondary" className="bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400 border-0">
+                <Badge variant="outline" className="bg-emerald-500/10 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20 dark:hover:bg-emerald-500/30 border-0 transition-all duration-200 cursor-pointer active:scale-95 font-medium">
                   <Zap className="h-3 w-3 mr-1" />
                   {t('runningWell')}
                 </Badge>
@@ -369,7 +375,7 @@ export default function Home() {
       {/* 图表区域 */}
       <div className="grid gap-6 lg:grid-cols-7">
         {/* 趋势图表 */}
-        <Card className="lg:col-span-4 border-0 shadow-sm">
+        <Card className="lg:col-span-4 border border-border/50 shadow-sm bg-card/50 backdrop-blur-sm">
           <CardHeader className="pb-2">
             <div className="flex items-center justify-between">
               <div>
@@ -486,7 +492,7 @@ export default function Home() {
         {/* 右侧区域：成功率环形图 + 最近执行 */}
         <div className="lg:col-span-3 space-y-6">
           {/* 成功率环形图 */}
-          <Card className="border-0 shadow-sm">
+          <Card className="border border-border/50 shadow-sm bg-card/50 backdrop-blur-sm">
             <CardHeader className="pb-2">
               <CardTitle className="flex items-center gap-2 text-base">
                 <Target className="h-5 w-5 text-primary" />
@@ -496,8 +502,7 @@ export default function Home() {
             <CardContent>
               <div className="flex items-center justify-center gap-6">
                 <div className="relative w-32 h-32">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
+                    <PieChart width={128} height={128}>
                       <Pie
                         data={pieData}
                         cx="50%"
@@ -512,7 +517,6 @@ export default function Home() {
                         ))}
                       </Pie>
                     </PieChart>
-                  </ResponsiveContainer>
                   <div className="absolute inset-0 flex flex-col items-center justify-center">
                     <span className="text-2xl font-bold">{stats.successRate.rate}%</span>
                   </div>
@@ -534,7 +538,7 @@ export default function Home() {
           </Card>
 
           {/* 最近执行 */}
-          <Card className="border-0 shadow-sm flex-1">
+          <Card className="border border-border/50 shadow-sm flex-1 bg-card/50 backdrop-blur-sm">
             <CardHeader className="pb-2">
               <div className="flex items-center justify-between">
                 <div>
@@ -571,7 +575,7 @@ export default function Home() {
                               {run.name}
                             </p>
                             <Badge 
-                              variant="secondary" 
+                              variant="outline" 
                               className={`${statusConfig.bgColor} ${statusConfig.color} border-0 text-xs flex-shrink-0`}
                             >
                               {statusConfig.text}

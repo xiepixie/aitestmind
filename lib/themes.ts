@@ -1142,6 +1142,13 @@ export function applyTheme(theme: ThemeConfig) {
   
   // Update color-scheme for proper browser rendering
   root.style.setProperty('color-scheme', theme.colorScheme)
+
+  // Sync Tailwind dark variant class
+  if (theme.colorScheme === 'dark') {
+    root.classList.add('dark')
+  } else {
+    root.classList.remove('dark')
+  }
 }
 
 // Helper function to adjust hue of an HSL color

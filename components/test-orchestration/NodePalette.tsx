@@ -9,9 +9,10 @@ import { useTranslations } from 'next-intl';
 
 interface NodePaletteProps {
   onAddNode: (nodeType: NodeType) => void;
+  hasEndNode?: boolean;
 }
 
-export default function NodePalette({ onAddNode }: NodePaletteProps) {
+export default function NodePalette({ onAddNode, hasEndNode = false }: NodePaletteProps) {
   const [collapsed, setCollapsed] = useState(false);
   const t = useTranslations('nodePalette');
   
@@ -64,8 +65,23 @@ export default function NodePalette({ onAddNode }: NodePaletteProps) {
   ];
 
   const onDragStart = (event: React.DragEvent, nodeType: NodeType) => {
+    if (nodeType === 'end' && hasEndNode) {
+      event.preventDefault();
+      return;
+    }
+
     event.dataTransfer.setData('application/reactflow', nodeType);
     event.dataTransfer.effectAllowed = 'move';
+    window.dispatchEvent(new CustomEvent('test-flow-drag-start', { detail: { nodeType } }));
+  };
+
+  const onDragEnd = () => {
+    window.dispatchEvent(new CustomEvent('test-flow-drag-end'));
+  };
+
+  const handleAddNode = (nodeType: NodeType) => {
+    if (nodeType === 'end' && hasEndNode) return;
+    onAddNode(nodeType);
   };
 
   if (collapsed) {
@@ -85,15 +101,18 @@ export default function NodePalette({ onAddNode }: NodePaletteProps) {
           return (
             <div
               key={nodeType.type}
-              draggable
+              draggable={!(nodeType.type === 'end' && hasEndNode)}
               onDragStart={(event) => onDragStart(event, nodeType.type)}
-              className="cursor-move"
+              onDragEnd={onDragEnd}
+              onClick={() => handleAddNode(nodeType.type)}
+              className={nodeType.type === 'end' && hasEndNode ? 'cursor-not-allowed opacity-45' : 'cursor-move'}
             >
               <Button
                 variant="ghost"
                 size="sm"
                 className="p-2"
-                title={t(nodeType.labelKey as any)}
+                title={nodeType.type === 'end' && hasEndNode ? t('endAlreadyExists') : t(nodeType.labelKey as any)}
+                disabled={nodeType.type === 'end' && hasEndNode}
               >
                 <Icon className="h-5 w-5" style={nodeType.colorStyle} />
               </Button>
@@ -130,9 +149,16 @@ export default function NodePalette({ onAddNode }: NodePaletteProps) {
           return (
             <Card
               key={nodeType.type}
-              draggable
+              draggable={!(nodeType.type === 'end' && hasEndNode)}
               onDragStart={(event) => onDragStart(event, nodeType.type)}
-              className={`p-3 cursor-move transition-all ${nodeType.bgColorClass} border-2 hover:border-primary hover:shadow-md`}
+              onDragEnd={onDragEnd}
+              onClick={() => handleAddNode(nodeType.type)}
+              title={nodeType.type === 'end' && hasEndNode ? t('endAlreadyExists') : undefined}
+              className={`p-3 transition-all border-2 ${
+                nodeType.type === 'end' && hasEndNode
+                  ? 'cursor-not-allowed opacity-50 grayscale border-dashed'
+                  : `cursor-move ${nodeType.bgColorClass} hover:border-primary hover:shadow-md`
+              }`}
               style={nodeType.bgColorStyle}
             >
               <div className="flex items-start gap-3">
@@ -142,7 +168,7 @@ export default function NodePalette({ onAddNode }: NodePaletteProps) {
                 <div className="flex-1 min-w-0">
                   <div className="font-medium text-sm">{t(nodeType.labelKey as any)}</div>
                   <div className="text-xs text-muted-foreground mt-1">
-                    {t(nodeType.descriptionKey as any)}
+                    {nodeType.type === 'end' && hasEndNode ? t('endAlreadyExists') : t(nodeType.descriptionKey as any)}
                   </div>
                 </div>
               </div>

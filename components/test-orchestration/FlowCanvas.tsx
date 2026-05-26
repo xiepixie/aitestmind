@@ -64,6 +64,8 @@ export default function FlowCanvas({
   const prevInitialNodesRef = useRef<Node[]>([]);
   const prevInitialEdgesRef = useRef<Edge[]>([]);
   const isInternalUpdate = useRef(false);
+  const suppressNextNodesNotify = useRef(false);
+  const suppressNextEdgesNotify = useRef(false);
   const reactFlowWrapper = useRef<HTMLDivElement>(null);
   const [reactFlowInstance, setReactFlowInstance] = useState<any>(null);
 
@@ -112,8 +114,10 @@ export default function FlowCanvas({
     if (!prevNodes || prevNodes.length !== initialNodes.length) {
       // 节点数量变化时，立即同步，不管 isInternalUpdate
       console.log('[FlowCanvas] 节点数量变化，完全同步:', prevNodes?.length, '->', initialNodes.length);
+      suppressNextNodesNotify.current = true;
       setNodes(initialNodes as Node[]);
       prevInitialNodesRef.current = initialNodes;
+      prevNodesRef.current = initialNodes as Node[];
       // 清除内部更新标志，避免影响下次更新
       if (isInternalUpdate.current) {
         isInternalUpdate.current = false;
@@ -157,6 +161,7 @@ export default function FlowCanvas({
     if (hasChange && initialNodes.length > 0) {
       console.log('[FlowCanvas] 检测到节点配置变化，更新节点:', changedNodes);
       // 使用 setNodes 回调确保更新
+      suppressNextNodesNotify.current = true;
       setNodes((currentNodes) => {
         return initialNodes.map(newNode => {
           // 保留当前节点的位置，但更新数据
@@ -171,6 +176,7 @@ export default function FlowCanvas({
         });
       });
       prevInitialNodesRef.current = initialNodes;
+      prevNodesRef.current = initialNodes as Node[];
     }
   }, [initialNodes, setNodes]);
 
@@ -178,6 +184,8 @@ export default function FlowCanvas({
   useEffect(() => {
     // 如果是内部更新触发的，跳过
     if (isInternalUpdate.current) {
+      isInternalUpdate.current = false;
+      prevInitialEdgesRef.current = initialEdges;
       return;
     }
     
@@ -192,13 +200,16 @@ export default function FlowCanvas({
         deletable: true,
         selectable: true,
       }));
+      suppressNextEdgesNotify.current = true;
       setEdges(edgesWithDeletable);
       prevInitialEdgesRef.current = initialEdges;
+      prevEdgesRef.current = edgesWithDeletable;
     }
   }, [initialEdges, setEdges]);
 
   // 同步选中状态
   useEffect(() => {
+    suppressNextNodesNotify.current = true;
     setNodes((nds) =>
       nds.map((node) => ({
         ...node,
@@ -250,6 +261,12 @@ export default function FlowCanvas({
       ![...prevIds].every(id => currentIds.has(id)) ||
       JSON.stringify(prevNodesRef.current) !== JSON.stringify(nodes);
     
+    if (hasChanged && suppressNextNodesNotify.current) {
+      suppressNextNodesNotify.current = false;
+      prevNodesRef.current = nodes;
+      return;
+    }
+
     if (hasChanged && onNodesChange) {
       console.log('同步节点到父组件:', nodes);
       isInternalUpdate.current = true; // 标记为内部更新，避免回流
@@ -261,6 +278,7 @@ export default function FlowCanvas({
   // 监听边变化并通知父组件
   const onEdgesChangeInternal = useCallback(
     (changes: any) => {
+      console.log('onEdgesChangeInternal 触发:', changes);
       // 检查是否有删除操作
       const hasRemove = changes.some((change: any) => change.type === 'remove');
       if (hasRemove) {
@@ -277,6 +295,12 @@ export default function FlowCanvas({
     // 检查edges是否真的变化了
     const hasChanged = JSON.stringify(prevEdgesRef.current) !== JSON.stringify(edges);
     
+    if (hasChanged && suppressNextEdgesNotify.current) {
+      suppressNextEdgesNotify.current = false;
+      prevEdgesRef.current = edges;
+      return;
+    }
+
     if (hasChanged && onEdgesChange) {
       console.log('同步连线到父组件:', edges.length, '条连线');
       isInternalUpdate.current = true; // 标记为内部更新，避免回流
@@ -299,6 +323,16 @@ export default function FlowCanvas({
       // 比如显示提示信息等
     },
     []
+  );
+
+  // 处理边双击删除
+  const onEdgeDoubleClick = useCallback(
+    (event: React.MouseEvent, edge: Edge) => {
+      event.stopPropagation();
+      console.log('双击删除连线:', edge);
+      setEdges((eds) => eds.filter((e) => e.id !== edge.id));
+    },
+    [setEdges]
   );
 
   // 处理拖放
@@ -326,39 +360,18 @@ export default function FlowCanvas({
         });
 
         // 检查是否拖拽到并发节点上
-        let targetNode = null;
+        let targetNode: Node | null = null;
         if (nodeType === 'api') {
-          // 只在拖拽API节点时检查
-          for (const node of nodes) {
-            if (node.type !== 'parallel') continue;
-            
-            // 尝试多种选择器
-            const selectors = [
-              `[data-id="${node.id}"]`,
-              `.react-flow__node[data-id="${node.id}"]`,
-              `#${node.id}`,
-            ];
-            
-            for (const selector of selectors) {
-              const nodeEl = document.querySelector(selector);
-              if (nodeEl) {
-                const rect = nodeEl.getBoundingClientRect();
-                const isInside = (
-                  event.clientX >= rect.left &&
-                  event.clientX <= rect.right &&
-                  event.clientY >= rect.top &&
-                  event.clientY <= rect.bottom
-                );
-                
-                if (isInside) {
-                  targetNode = node;
-                  console.log('✅ Found target parallel node:', node.id, 'using selector:', selector);
-                  break;
-                }
-              }
+          const droppedElement = document.elementFromPoint(event.clientX, event.clientY);
+          const nodeElement = droppedElement?.closest('.react-flow__node[data-id]') as HTMLElement | null;
+          const targetNodeId = nodeElement?.dataset.id;
+
+          if (targetNodeId) {
+            const node = nodes.find((item) => item.id === targetNodeId && item.type === 'parallel');
+            if (node) {
+              targetNode = node;
+              console.log('✅ Found target parallel node:', node.id);
             }
-            
-            if (targetNode) break;
           }
         }
 
@@ -394,13 +407,19 @@ export default function FlowCanvas({
         onPaneClick={handlePaneClickInternal}
         onInit={setReactFlowInstance}
         nodeTypes={nodeTypes}
-        deleteKeyCode="Delete"
+        deleteKeyCode={["Delete", "Backspace"]}
         fitView
         className="bg-background"
       >
         <Background />
-        <Controls position="top-left" />
-        <MiniMap position="top-right" />
+        <Controls 
+          position="top-left" 
+          className="!bg-popover !border !border-border rounded-lg shadow-md overflow-hidden [&_button]:!bg-popover [&_button]:!border-border [&_button]:!text-foreground [&_button]:hover:!bg-muted [&_svg]:!fill-foreground [&_path]:!fill-foreground [&_svg]:!stroke-foreground [&_path]:!stroke-foreground"
+        />
+        <MiniMap 
+          position="top-right" 
+          className="!bg-popover/90 !border !border-border rounded-lg shadow-lg [&_.react-flow__minimap-node]:!fill-muted-foreground/20 [&_.react-flow__minimap-node.selected]:!fill-primary/45 [&_.react-flow__minimap-mask]:!fill-muted/40"
+        />
       </ReactFlow>
     </div>
   );

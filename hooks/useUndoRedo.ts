@@ -8,6 +8,26 @@ interface HistoryState {
   edges: Edge[];
 }
 
+function getComparableState(nodes: Node[], edges: Edge[]) {
+  return JSON.stringify({
+    nodes: nodes.map((node) => ({
+      id: node.id,
+      type: node.type,
+      position: node.position,
+      data: node.data,
+    })),
+    edges: edges.map((edge) => ({
+      id: edge.id,
+      source: edge.source,
+      target: edge.target,
+      sourceHandle: edge.sourceHandle,
+      targetHandle: edge.targetHandle,
+      type: edge.type,
+      data: edge.data,
+    })),
+  });
+}
+
 interface UseUndoRedoOptions {
   maxHistorySize?: number;
   onUndo?: () => void;
@@ -33,11 +53,21 @@ export function useUndoRedo(
   // 当前状态
   const [nodes, setNodes] = useState<Node[]>(initialNodes);
   const [edges, setEdges] = useState<Edge[]>(initialEdges);
+  const nodesRef = useRef<Node[]>(initialNodes);
+  const edgesRef = useRef<Edge[]>(initialEdges);
 
   // 保存新的历史状态
   const saveHistory = useCallback((newNodes: Node[], newEdges: Edge[]) => {
     // 如果是撤销/重做操作触发的更新，不保存历史
     if (isUndoRedoAction.current) {
+      return;
+    }
+
+    const currentState = history[currentIndex];
+    if (
+      currentState &&
+      getComparableState(currentState.nodes, currentState.edges) === getComparableState(newNodes, newEdges)
+    ) {
       return;
     }
 
@@ -64,7 +94,7 @@ export function useUndoRedo(
       const newIndex = prev + 1;
       return newIndex >= maxHistorySize ? maxHistorySize - 1 : newIndex;
     });
-  }, [currentIndex, maxHistorySize]);
+  }, [currentIndex, history, maxHistorySize]);
 
   // 撤销
   const undo = useCallback(() => {
@@ -72,10 +102,14 @@ export function useUndoRedo(
       isUndoRedoAction.current = true;
       const newIndex = currentIndex - 1;
       const state = history[newIndex];
+      const nextNodes = JSON.parse(JSON.stringify(state.nodes));
+      const nextEdges = JSON.parse(JSON.stringify(state.edges));
       
       setCurrentIndex(newIndex);
-      setNodes(JSON.parse(JSON.stringify(state.nodes)));
-      setEdges(JSON.parse(JSON.stringify(state.edges)));
+      nodesRef.current = nextNodes;
+      edgesRef.current = nextEdges;
+      setNodes(nextNodes);
+      setEdges(nextEdges);
       
       onUndo?.();
       
@@ -92,10 +126,14 @@ export function useUndoRedo(
       isUndoRedoAction.current = true;
       const newIndex = currentIndex + 1;
       const state = history[newIndex];
+      const nextNodes = JSON.parse(JSON.stringify(state.nodes));
+      const nextEdges = JSON.parse(JSON.stringify(state.edges));
       
       setCurrentIndex(newIndex);
-      setNodes(JSON.parse(JSON.stringify(state.nodes)));
-      setEdges(JSON.parse(JSON.stringify(state.edges)));
+      nodesRef.current = nextNodes;
+      edgesRef.current = nextEdges;
+      setNodes(nextNodes);
+      setEdges(nextEdges);
       
       onRedo?.();
       
@@ -108,18 +146,22 @@ export function useUndoRedo(
 
   // 更新节点（外部调用）- 会保存历史
   const updateNodes = useCallback((newNodes: Node[]) => {
+    nodesRef.current = newNodes;
     setNodes(newNodes);
-    saveHistory(newNodes, edges);
-  }, [edges, saveHistory]);
+    saveHistory(newNodes, edgesRef.current);
+  }, [saveHistory]);
 
   // 更新边（外部调用）- 会保存历史
   const updateEdges = useCallback((newEdges: Edge[]) => {
+    edgesRef.current = newEdges;
     setEdges(newEdges);
-    saveHistory(nodes, newEdges);
-  }, [nodes, saveHistory]);
+    saveHistory(nodesRef.current, newEdges);
+  }, [saveHistory]);
 
   // 同时更新节点和边 - 会保存历史
   const updateNodesAndEdges = useCallback((newNodes: Node[], newEdges: Edge[]) => {
+    nodesRef.current = newNodes;
+    edgesRef.current = newEdges;
     setNodes(newNodes);
     setEdges(newEdges);
     saveHistory(newNodes, newEdges);
@@ -128,7 +170,11 @@ export function useUndoRedo(
   // 直接更新节点（不保存历史）- 用于运行时状态更新，如执行状态
   const setNodesDirectly = useCallback((newNodes: Node[] | ((prev: Node[]) => Node[])) => {
     isUndoRedoAction.current = true;
-    setNodes(newNodes);
+    setNodes((prev) => {
+      const nextNodes = typeof newNodes === 'function' ? newNodes(prev) : newNodes;
+      nodesRef.current = nextNodes;
+      return nextNodes;
+    });
     setTimeout(() => {
       isUndoRedoAction.current = false;
     }, 0);
@@ -137,7 +183,11 @@ export function useUndoRedo(
   // 直接更新边（不保存历史）
   const setEdgesDirectly = useCallback((newEdges: Edge[] | ((prev: Edge[]) => Edge[])) => {
     isUndoRedoAction.current = true;
-    setEdges(newEdges);
+    setEdges((prev) => {
+      const nextEdges = typeof newEdges === 'function' ? newEdges(prev) : newEdges;
+      edgesRef.current = nextEdges;
+      return nextEdges;
+    });
     setTimeout(() => {
       isUndoRedoAction.current = false;
     }, 0);
@@ -173,6 +223,8 @@ export function useUndoRedo(
   // 重置历史（用于加载新的测试用例）
   const resetHistory = useCallback((newNodes: Node[], newEdges: Edge[]) => {
     isUndoRedoAction.current = true;
+    nodesRef.current = newNodes;
+    edgesRef.current = newEdges;
     setNodes(newNodes);
     setEdges(newEdges);
     setHistory([{ nodes: newNodes, edges: newEdges }]);

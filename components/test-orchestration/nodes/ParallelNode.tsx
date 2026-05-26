@@ -1,7 +1,7 @@
 "use client";
 
-import { memo, useState, useEffect, useRef } from 'react';
-import { Handle, Position, NodeProps } from '@xyflow/react';
+import { memo, useEffect, useState } from 'react';
+import { Handle, Position, NodeProps, Node } from '@xyflow/react';
 import { Badge } from '@/components/ui/badge';
 import { ParallelNodeData } from '@/types/test-case';
 import { GitBranch, Settings, Loader2, CheckCircle2, XCircle, Trash2 } from 'lucide-react';
@@ -14,43 +14,57 @@ interface ExecutionStatus {
   error?: string;
 }
 
-function ParallelNode({ data, selected, id }: NodeProps<ParallelNodeData>) {
+type ParallelFlowNode = Node<ParallelNodeData & Record<string, unknown>, 'parallel'>;
+
+function ParallelNode({ data, selected, id }: NodeProps<ParallelFlowNode>) {
   const t = useTranslations('nodes.parallel');
   const nodeData = data as unknown as (ParallelNodeData & { execution?: ExecutionStatus });
   const apiCount = nodeData.apis?.length || 0;
   const execution = nodeData.execution;
   
-  // 检查是否正在拖拽API节点
   const [isDragOver, setIsDragOver] = useState(false);
+  const [dragNodeType, setDragNodeType] = useState<string | null>(null);
   const [isHovered, setIsHovered] = useState(false);
+  const isDraggingApi = dragNodeType === 'api';
   
   useEffect(() => {
-    const handleDragEnter = (e: DragEvent) => {
-      const nodeType = e.dataTransfer?.types?.includes('application/reactflow');
-      if (nodeType) {
-        setIsDragOver(true);
-      }
+    const handleDragStart = (event: Event) => {
+      const customEvent = event as CustomEvent<{ nodeType?: string }>;
+      setDragNodeType(customEvent.detail?.nodeType || null);
     };
-    
-    const handleDragLeave = () => {
+
+    const handleDragEnd = () => {
+      setDragNodeType(null);
       setIsDragOver(false);
     };
-    
-    const handleDrop = () => {
-      setIsDragOver(false);
-    };
-    
-    // 全局事件监听
-    window.addEventListener('dragenter', handleDragEnter);
-    window.addEventListener('dragleave', handleDragLeave);
-    window.addEventListener('drop', handleDrop);
-    
+
+    window.addEventListener('test-flow-drag-start', handleDragStart);
+    window.addEventListener('test-flow-drag-end', handleDragEnd);
+    window.addEventListener('drop', handleDragEnd);
+
     return () => {
-      window.removeEventListener('dragenter', handleDragEnter);
-      window.removeEventListener('dragleave', handleDragLeave);
-      window.removeEventListener('drop', handleDrop);
+      window.removeEventListener('test-flow-drag-start', handleDragStart);
+      window.removeEventListener('test-flow-drag-end', handleDragEnd);
+      window.removeEventListener('drop', handleDragEnd);
     };
   }, []);
+  
+  const handleDragOver = (e: React.DragEvent) => {
+    if (isDraggingApi) {
+      e.preventDefault();
+      setIsDragOver(true);
+    }
+  };
+
+  const handleDragLeave = (e: React.DragEvent) => {
+    if (!e.currentTarget.contains(e.relatedTarget as globalThis.Node | null)) {
+      setIsDragOver(false);
+    }
+  };
+
+  const handleDrop = () => {
+    setIsDragOver(false);
+  };
 
   // 获取状态图标
   const getStatusIcon = () => {
@@ -99,10 +113,14 @@ function ParallelNode({ data, selected, id }: NodeProps<ParallelNodeData>) {
       className={`
         group min-w-[200px] rounded-lg border-2 bg-background shadow-md transition-all duration-200 relative
         ${selected ? 'border-primary' : getBorderColor()}
-        ${isDragOver ? 'scale-105 border-purple-600 border-4 shadow-2xl bg-purple-50 dark:bg-purple-950' : ''}
+        ${isDraggingApi && !isDragOver ? 'border-purple-400 border-dashed ring-1 ring-purple-400/25 bg-purple-50/20 dark:bg-purple-950/10' : ''}
+        ${isDragOver ? 'scale-[1.02] border-purple-600 shadow-lg ring-2 ring-purple-500/40 bg-purple-50/40 dark:bg-purple-950/20' : ''}
       `}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
+      onDrop={handleDrop}
     >
       {/* 删除按钮 */}
       <button
@@ -196,7 +214,7 @@ function ParallelNode({ data, selected, id }: NodeProps<ParallelNodeData>) {
         {/* 空状态 */}
         {apiCount === 0 && (
           <div className="text-xs text-center text-muted-foreground py-2 border border-dashed rounded">
-            {isDragOver ? (
+            {isDraggingApi ? (
               <span className="text-purple-600 font-medium">🎯 {t('dropToAdd')}</span>
             ) : (
               <span>{t('dragApiHere')}</span>
@@ -204,11 +222,13 @@ function ParallelNode({ data, selected, id }: NodeProps<ParallelNodeData>) {
           </div>
         )}
 
-        {/* 拖拽提示遮罩 */}
-        {isDragOver && apiCount > 0 && (
-          <div className="absolute inset-0 bg-purple-500/20 rounded-lg flex items-center justify-center pointer-events-none">
-            <div className="bg-purple-600 text-white px-4 py-2 rounded-lg shadow-lg font-medium">
-              🎯 {t('dropToAdd')}
+        {/* 拖拽提示 */}
+        {isDraggingApi && apiCount > 0 && (
+          <div className="pointer-events-none absolute right-2 top-2">
+            <div className={`px-2 py-1 rounded-md shadow text-xs font-medium ${
+              isDragOver ? 'bg-purple-600 text-white' : 'bg-background/95 text-purple-700 border border-purple-300'
+            }`}>
+              {isDragOver ? `🎯 ${t('dropToAdd')}` : `＋ ${t('dragApiHere')}`}
             </div>
           </div>
         )}

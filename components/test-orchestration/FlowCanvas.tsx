@@ -21,6 +21,9 @@ import WaitNode from './nodes/WaitNode';
 import AssertionNode from './nodes/AssertionNode';
 import ParallelNode from './nodes/ParallelNode';
 import EndNode from './nodes/EndNode';
+import AgentNode from './nodes/AgentNode';
+import CrewNode from './nodes/CrewNode';
+import McpNode from './nodes/McpNode';
 import { FlowNode, FlowEdge } from '@/types/test-case';
 
 const nodeTypes: NodeTypes = {
@@ -30,6 +33,9 @@ const nodeTypes: NodeTypes = {
   assertion: AssertionNode,
   parallel: ParallelNode,
   end: EndNode,
+  agent: AgentNode,
+  crew: CrewNode,
+  mcp: McpNode,
 };
 
 interface FlowCanvasProps {

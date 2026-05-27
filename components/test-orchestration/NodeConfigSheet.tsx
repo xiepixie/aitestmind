@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Sheet,
   SheetContent,
@@ -34,6 +34,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
+import { Textarea } from '@/components/ui/textarea';
 import { Node } from '@xyflow/react';
 import { useTranslations } from 'next-intl';
 
@@ -682,6 +683,9 @@ export default function NodeConfigSheet({
     if (node?.type === 'parallel') return t('parallelNodeTitle');
     if (node?.type === 'wait') return t('waitNodeTitle');
     if (node?.type === 'assertion') return t('assertionNodeTitle');
+    if (node?.type === 'agent') return 'AI 智能体节点配置';
+    if (node?.type === 'crew') return 'AI 团队编排节点配置';
+    if (node?.type === 'mcp') return 'MCP 外部工具节点配置';
     return t('nodeConfigTitle');
   };
 
@@ -690,6 +694,9 @@ export default function NodeConfigSheet({
     if (node?.type === 'parallel') return t('parallelNodeDescription');
     if (node?.type === 'wait') return t('waitNodeDescription');
     if (node?.type === 'assertion') return t('assertionNodeDescription');
+    if (node?.type === 'agent') return '配置单个 AI 智能体执行目标、引导指令与运行模型。';
+    if (node?.type === 'crew') return '配置多智能体编排团队的运行参数与流程模式。';
+    if (node?.type === 'mcp') return '配置从 MCP 服务器注册的外部接口工具及其传参。';
     return '';
   };
 
@@ -1028,6 +1035,252 @@ export default function NodeConfigSheet({
               nodes={nodes}
               currentNodeId={node.id}
             />
+          )}
+
+          {/* AI 智能体节点配置 */}
+          {node?.type === 'agent' && nodeData && (
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <Label className="text-sm font-semibold">选择智能体设定</Label>
+                <Select
+                  value={nodeData.agentId || 'a2'}
+                  onValueChange={(val) => {
+                    const agentMap: Record<string, any> = {
+                      a1: { name: '测试需求分析智能体', role: 'Senior Business Analyst', modelName: 'claude-3-5-sonnet' },
+                      a2: { name: '测试用例生成智能体', role: 'Senior QA Automation Engineer', modelName: 'gpt-4o' },
+                      a3: { name: '缺陷复现与定位智能体', role: 'Debug Specialist', modelName: 'deepseek-coder' },
+                      a4: { name: '自动化脚本生成智能体', role: 'SDET Specialist', modelName: 'claude-3-5-sonnet' }
+                    };
+                    const selected = agentMap[val] || {};
+                    setNodeData((prev: any) => ({
+                      ...prev,
+                      agentId: val,
+                      name: selected.name,
+                      role: selected.role,
+                      modelName: selected.modelName
+                    }));
+                  }}
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue placeholder="选择预设智能体" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="a1">测试需求分析智能体 (BA)</SelectItem>
+                    <SelectItem value="a2">测试用例生成智能体 (QA)</SelectItem>
+                    <SelectItem value="a3">缺陷复现与定位智能体 (Debug)</SelectItem>
+                    <SelectItem value="a4">自动化脚本生成智能体 (SDET)</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label className="text-xs text-muted-foreground">智能体角色</Label>
+                  <Input value={nodeData.role || 'Senior QA Automation Engineer'} readOnly className="bg-muted text-xs h-8" />
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-xs text-muted-foreground">运行模型</Label>
+                  <Input value={nodeData.modelName || 'gpt-4o'} readOnly className="bg-muted text-xs h-8 font-mono" />
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <div className="flex justify-between items-center text-xs">
+                  <Label className="font-semibold text-muted-foreground">温度 Override (Temperature)</Label>
+                  <span className="font-mono text-indigo-400">{nodeData.temperature ?? 0.7}</span>
+                </div>
+                <input
+                  type="range"
+                  min="0"
+                  max="1.5"
+                  step="0.1"
+                  value={nodeData.temperature ?? 0.7}
+                  onChange={(e) => setNodeData((prev: any) => ({ ...prev, temperature: parseFloat(e.target.value) }))}
+                  className="w-full h-1 bg-slate-200 dark:bg-slate-800 rounded-lg appearance-none cursor-pointer accent-indigo-500"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label className="text-xs font-semibold">迭代上限</Label>
+                  <Input
+                    type="number"
+                    value={nodeData.maxIterations ?? 12}
+                    onChange={(e) => setNodeData((prev: any) => ({ ...prev, maxIterations: parseInt(e.target.value) || 12 }))}
+                    className="h-8 text-xs"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-xs font-semibold">超时时长 (秒)</Label>
+                  <Input
+                    type="number"
+                    value={nodeData.timeout ?? 240}
+                    onChange={(e) => setNodeData((prev: any) => ({ ...prev, timeout: parseInt(e.target.value) || 240 }))}
+                    className="h-8 text-xs"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label className="text-sm font-semibold">分配任务描述 (Task Instruction)</Label>
+                <Textarea
+                  value={nodeData.taskDescription || ''}
+                  onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setNodeData((prev: any) => ({ ...prev, taskDescription: e.target.value }))}
+                  rows={4}
+                  placeholder="在此输入指派给该智能体在此节点的具体测试设计或验证指令..."
+                  className="text-xs"
+                />
+              </div>
+            </div>
+          )}
+
+          {/* AI 团队编排节点配置 */}
+          {node?.type === 'crew' && nodeData && (
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <Label className="text-sm font-semibold">选择协作团队 (Crew)</Label>
+                <Select
+                  value={nodeData.crewId || 'c2'}
+                  onValueChange={(val) => {
+                    const crewMap: Record<string, any> = {
+                      c1: { name: '缺陷分析与评审团队', processType: 'sequential', agentsCount: 2 },
+                      c2: { name: 'API 回归测试编排团队', processType: 'sequential', agentsCount: 2 }
+                    };
+                    const selected = crewMap[val] || {};
+                    setNodeData((prev: any) => ({
+                      ...prev,
+                      crewId: val,
+                      name: selected.name,
+                      processType: selected.processType,
+                      agentsCount: selected.agentsCount
+                    }));
+                  }}
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue placeholder="选择团队" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="c1">缺陷分析与评审团队</SelectItem>
+                    <SelectItem value="c2">API 回归测试编排团队</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label className="text-xs text-muted-foreground">协作模式 (Process)</Label>
+                  <Input value={nodeData.processType || 'sequential'} readOnly className="bg-muted text-xs h-8 capitalize" />
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-xs text-muted-foreground">成员智能体数</Label>
+                  <Input value={`${nodeData.agentsCount || 2} Agents`} readOnly className="bg-muted text-xs h-8 font-mono" />
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between p-3 bg-muted/40 border rounded-md">
+                <div>
+                  <span className="font-semibold text-xs block">启用 Langfuse Trace 观测</span>
+                  <span className="text-[10px] text-muted-foreground">自动对接 OTel 性能链路监控</span>
+                </div>
+                <Switch
+                  checked={nodeData.tracing !== false}
+                  onCheckedChange={(checked) => setNodeData((prev: any) => ({ ...prev, tracing: checked }))}
+                />
+              </div>
+            </div>
+          )}
+
+          {/* MCP 外部工具节点配置 */}
+          {node?.type === 'mcp' && nodeData && (
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label className="text-xs font-semibold">选择 MCP 服务</Label>
+                  <Select
+                    value={nodeData.serverName || 'GitHub MCP Server'}
+                    onValueChange={(val) => setNodeData((prev: any) => ({ ...prev, serverName: val }))}
+                  >
+                    <SelectTrigger className="h-9">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="GitHub MCP Server">GitHub MCP Server</SelectItem>
+                      <SelectItem value="Jira MCP Server">Jira MCP Server</SelectItem>
+                      <SelectItem value="Database MCP Server">Database MCP Server</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-2">
+                  <Label className="text-xs font-semibold">选择工具 (Tool)</Label>
+                  <Select
+                    value={nodeData.name || 'github/read_file'}
+                    onValueChange={(val) => {
+                      const riskMap: Record<string, string> = {
+                        'github/read_file': 'Safe',
+                        'github/create_branch': 'Writable',
+                        'github/push_commit': 'High-Risk',
+                        'jira/get_ticket': 'Safe',
+                        'jira/create_ticket': 'High-Risk',
+                        'db/query': 'Safe',
+                        'db/execute': 'High-Risk'
+                      };
+                      setNodeData((prev: any) => ({ ...prev, name: val, risk: riskMap[val] || 'Safe' }));
+                    }}
+                  >
+                    <SelectTrigger className="h-9 font-mono text-xs">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent className="font-mono text-xs">
+                      <SelectItem value="github/read_file">github/read_file</SelectItem>
+                      <SelectItem value="github/create_branch">github/create_branch</SelectItem>
+                      <SelectItem value="github/push_commit">github/push_commit</SelectItem>
+                      <SelectItem value="jira/get_ticket">jira/get_ticket</SelectItem>
+                      <SelectItem value="jira/create_ticket">jira/create_ticket</SelectItem>
+                      <SelectItem value="db/query">db/query</SelectItem>
+                      <SelectItem value="db/execute">db/execute</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between p-3 bg-muted/40 border rounded-md">
+                <div>
+                  <span className="font-semibold text-xs block">工具安全风险评级</span>
+                  <span className="text-[10px] text-muted-foreground">根据动作级别决定是否触发运行确认</span>
+                </div>
+                <Badge className={`border-none text-[10px] font-semibold ${
+                  nodeData.risk === 'Safe' ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' :
+                  nodeData.risk === 'Writable' ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400' : 'bg-rose-500/10 text-rose-600 dark:text-rose-400'
+                }`}>{nodeData.risk === 'Safe' ? '🟢 Safe/Read-Only' : nodeData.risk === 'Writable' ? '🟡 Writable' : '🔴 High-Risk'}</Badge>
+              </div>
+
+              <div className="space-y-2">
+                <Label className="text-sm font-semibold">工具调用参数 (JSON Arguments)</Label>
+                <Textarea
+                  value={nodeData.argsJson || '{\n  "filePath": "package.json"\n}'}
+                  onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setNodeData((prev: any) => ({ ...prev, argsJson: e.target.value }))}
+                  rows={4}
+                  className="font-mono text-xs"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label className="text-xs font-semibold">失败容错策略</Label>
+                <Select
+                  value={nodeData.assertionFailureStrategy || 'stopOnFailure'}
+                  onValueChange={(val) => setNodeData((prev: any) => ({ ...prev, assertionFailureStrategy: val }))}
+                >
+                  <SelectTrigger className="h-8 text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent className="text-xs">
+                    <SelectItem value="stopOnFailure">中断流程 (Stop on Failure)</SelectItem>
+                    <SelectItem value="continueAll">容错忽略 (Continue on Failure)</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
           )}
 
           {/* 保存按钮 */}

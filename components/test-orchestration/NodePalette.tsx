@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { NodeType } from '@/types/test-case';
-import { Network, Clock, CheckCircle, Flag, GitBranch, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Network, Clock, CheckCircle, Flag, GitBranch, ChevronLeft, ChevronRight, Brain, Users, Compass } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
 interface NodePaletteProps {
@@ -52,6 +52,33 @@ export default function NodePalette({ onAddNode, hasEndNode = false }: NodePalet
       colorStyle: { color: 'hsl(var(--chart-4))' },
       bgColorClass: 'hover:bg-accent/50',
       bgColorStyle: { backgroundColor: 'hsl(var(--chart-4) / 0.1)' },
+    },
+    {
+      type: 'agent' as NodeType,
+      labelKey: 'agent',
+      descriptionKey: 'agentDesc',
+      icon: Brain,
+      colorStyle: { color: '#5E5CF6' },
+      bgColorClass: 'hover:bg-indigo-500/5',
+      bgColorStyle: { backgroundColor: 'rgba(94, 92, 246, 0.08)' },
+    },
+    {
+      type: 'crew' as NodeType,
+      labelKey: 'crew',
+      descriptionKey: 'crewDesc',
+      icon: Users,
+      colorStyle: { color: '#A855F7' },
+      bgColorClass: 'hover:bg-purple-500/5',
+      bgColorStyle: { backgroundColor: 'rgba(168, 85, 247, 0.08)' },
+    },
+    {
+      type: 'mcp' as NodeType,
+      labelKey: 'mcp',
+      descriptionKey: 'mcpDesc',
+      icon: Compass,
+      colorStyle: { color: '#0EA5E9' },
+      bgColorClass: 'hover:bg-sky-500/5',
+      bgColorStyle: { backgroundColor: 'rgba(14, 165, 233, 0.08)' },
     },
     {
       type: 'end' as NodeType,

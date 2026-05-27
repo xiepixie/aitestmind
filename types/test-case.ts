@@ -2,7 +2,7 @@
 
 export type TestCaseStatus = 'draft' | 'active' | 'archived';
 
-export type NodeType = 'start' | 'api' | 'wait' | 'assertion' | 'parallel' | 'end';
+export type NodeType = 'start' | 'api' | 'wait' | 'assertion' | 'parallel' | 'end' | 'agent' | 'crew' | 'mcp';
 
 export type ValueType = 'fixed' | 'variable';
 

@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unused-vars */
 /**
  * AI 智能生成测试用例 API - SSE 流式版本
  * 支持 Function Calling，自动搜索 API 并生成测试用例
@@ -15,13 +16,30 @@ import {
 } from '@/lib/ai-tools';
 
 // 定义消息类型
-type StreamMessageType = 'thinking' | 'tool_call' | 'content' | 'summary' | 'error';
+type StreamMessageType =
+  | 'data-reference-resolved'
+  | 'data-ai-workflow-started'
+  | 'data-agent-step'
+  | 'data-tool-call-status'
+  | 'data-mcp-confirmation-required'
+  | 'data-proposal-created'
+  | 'data-proposal-item-created'
+  | 'data-trial-run-started'
+  | 'data-error';
 
 interface StreamMessage {
   type: StreamMessageType;
   content: string;
   data?: any;
 }
+
+// Memory store for pending MCP confirmations
+const mcpConfirmations = new Map<string, {
+  status: 'pending_confirmation' | 'approved' | 'rejected' | 'executed' | 'skipped';
+  toolName: string;
+  arguments: any;
+  resolve: (approved: boolean) => void;
+}>();
 
 // 发送 SSE 消息
 function sendSSE(controller: ReadableStreamDefaultController, message: StreamMessage) {
@@ -139,7 +157,24 @@ export async function POST(request: NextRequest) {
   const stream = new ReadableStream({
     async start(controller) {
   try {
-    const { userInput, testType = 'api' } = await request.json();
+    const body = await request.json();
+    const {
+      userInput,
+      testType = 'api',
+      selectedProject,
+      selectedApiSpec,
+      selectedSkills,
+      enabledMcps,
+      selectedFiles,
+      selectedDocs,
+      executorType,
+      executorId,
+      memoryEnabled,
+      planningEnabled,
+      verboseEnabled,
+      references,
+      command
+    } = body;
 
     // 当前用户 ID，用于 AI 生成的用例编排设置创建人/更新人
     const { getCurrentUser } = await import('@/lib/auth');
@@ -148,7 +183,7 @@ export async function POST(request: NextRequest) {
 
     if (!userInput || !userInput.trim()) {
           sendSSE(controller, {
-            type: 'error',
+            type: 'data-error',
             content: '请输入测试需求描述',
           });
           controller.close();
@@ -160,7 +195,12 @@ export async function POST(request: NextRequest) {
           ? '正在分析您的业务流程...' 
           : '正在分析您的测试需求...';
         sendSSE(controller, {
-          type: 'thinking',
+          type: 'data-ai-workflow-started',
+          content: 'Smart Generate workflow initiated.',
+          data: { testType, selectedProject }
+        });
+        sendSSE(controller, {
+          type: 'data-agent-step',
           content: thinkingMessage,
         });
 
@@ -170,8 +210,32 @@ export async function POST(request: NextRequest) {
         // 根据测试类型获取对应的 System Prompt
         const systemPrompt = getSystemPrompt(testType as 'api' | 'e2e');
 
+    // Build context prompt
+    let contextualInput = userInput;
+    const contextItems: string[] = [];
+    if (selectedProject) contextItems.push(`Target Project: ${selectedProject}`);
+    if (selectedApiSpec) contextItems.push(`API Spec: ${selectedApiSpec}`);
+    if (selectedSkills && selectedSkills.length > 0) contextItems.push(`Enabled Skills: ${selectedSkills.join(', ')}`);
+    if (enabledMcps && enabledMcps.length > 0) contextItems.push(`Enabled MCPs: ${enabledMcps.join(', ')}`);
+    if (selectedFiles && selectedFiles.length > 0) contextItems.push(`Selected Files:\n  ${selectedFiles.map((f: string) => `* ${f}`).join('\n  ')}`);
+    if (selectedDocs && selectedDocs.length > 0) contextItems.push(`Reference Guidelines:\n  ${selectedDocs.map((d: string) => `* ${d}`).join('\n  ')}`);
+    if (executorType) {
+      contextItems.push(`Executor: ${executorType} (${executorId || 'default'})`);
+      contextItems.push(`Orchestration Settings: memory=${!!memoryEnabled}, planning=${!!planningEnabled}, verbose=${!!verboseEnabled}`);
+    }
+    if (references && references.length > 0) {
+      contextItems.push(`Explicit User Mentions / References:\n  ${references.map((r: any) => `* [Type: ${r.type}] ${r.label} (ID: ${r.resourceId}${r.versionId ? `, Version: ${r.versionId}` : ''})`).join('\n  ')}`);
+    }
+    if (command) {
+      contextItems.push(`Executed Action Command: /${command}`);
+    }
+
+    if (contextItems.length > 0) {
+      contextualInput += `\n\n[System Context Metadata]\nThe user is executing the query in a specific workspace configuration:\n${contextItems.join('\n')}\nPlease analyze these selected resources/settings as context/constraints for testing and use appropriate API details/guidelines.`;
+    }
+
     const messages: AIMessage[] = [
-      { role: 'user', content: userInput }
+      { role: 'user', content: contextualInput }
     ];
 
     // Function Calling 循环
@@ -199,14 +263,9 @@ export async function POST(request: NextRequest) {
         console.log(`📞 AI 调用了 ${response.toolCalls.length} 个工具`);
 
             // 如果有 AI 的思考或内容，先发送
-            // 区分思考内容和设计方案：
-            // - 如果调用的是 create_test_cases，之前的内容是设计方案，使用 content 类型
-            // - 否则是思考过程，使用 thinking 类型
             if (response.content) {
-              const isCreatingTestCases = response.toolCalls.some(tc => tc.function.name === 'create_test_cases');
-              
               sendSSE(controller, {
-                type: isCreatingTestCases ? 'content' : 'thinking',
+                type: 'data-agent-step',
                 content: response.content,
               });
             }
@@ -243,11 +302,12 @@ export async function POST(request: NextRequest) {
               console.log(`  ✅ JSON 修复成功！`);
               
               sendSSE(controller, {
-                type: 'tool_call',
+                type: 'data-tool-call-status',
                 content: 'warning',
                 data: {
                   tool: functionName,
                   message: 'JSON 格式有误但已自动修复',
+                  status: 'warning',
                 },
               });
             } catch (fixError: any) {
@@ -255,7 +315,7 @@ export async function POST(request: NextRequest) {
               console.error(`  📄 完整参数内容:\n${rawArguments}`);
                   
                   sendSSE(controller, {
-                    type: 'error',
+                    type: 'data-error',
                     content: `参数解析失败: ${parseError.message}。AI 生成的 JSON 格式不正确，请重试。`,
                   });
               
@@ -279,7 +339,7 @@ export async function POST(request: NextRequest) {
 
               // 发送工具调用开始消息
               sendSSE(controller, {
-                type: 'tool_call',
+                type: 'data-tool-call-status',
                 content: 'start',
                 data: {
                   tool: functionName,
@@ -287,6 +347,44 @@ export async function POST(request: NextRequest) {
                   status: 'running',
                 },
               });
+
+              // Check if tool is high-risk / writable, e.g. db/execute, github/push_commit
+              if (functionName === 'github/push_commit' || functionName === 'db/execute') {
+                const callId = `mcp-call-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+                console.log(`⏳ [Route] 暂停工具执行，等待用户安全确认: ${functionName} (Call ID: ${callId})`);
+                
+                sendSSE(controller, {
+                  type: 'data-mcp-confirmation-required',
+                  content: 'mcp.call.requested',
+                  data: {
+                    callId,
+                    tool: functionName,
+                    args: functionArgs,
+                    riskLevel: functionName === 'github/push_commit' ? 'high' : 'write'
+                  }
+                });
+
+                let resolveConfirm: (approved: boolean) => void;
+                const confirmPromise = new Promise<boolean>((resolve) => {
+                  resolveConfirm = resolve;
+                });
+
+                mcpConfirmations.set(callId, {
+                  status: 'pending_confirmation',
+                  toolName: functionName,
+                  arguments: functionArgs,
+                  resolve: resolveConfirm!
+                });
+
+                // Wait for confirmation response
+                const approved = await confirmPromise;
+                mcpConfirmations.delete(callId);
+
+                if (!approved) {
+                  throw new Error(`MCP tool call ${functionName} execution denied by user confirmation request.`);
+                }
+                console.log(`✅ [Route] 确认授权成功，恢复执行: ${functionName}`);
+              }
 
           let functionResult: any;
               const startTime = Date.now();
@@ -309,7 +407,7 @@ export async function POST(request: NextRequest) {
                   
               // 发送工具调用结果
               sendSSE(controller, {
-                type: 'tool_call',
+                type: 'data-tool-call-status',
                 content: 'success',
                 data: {
                   tool: functionName,
@@ -317,7 +415,7 @@ export async function POST(request: NextRequest) {
                   result: functionResult,
                   duration: Date.now() - startTime,
                   status: 'success',
-                  summary: `层级检索找到 ${functionResult.length} 个匹配的 API`,
+                  summary: `层级检索找到 ${functionResult.length} 个匹配 of API`,
                 },
               });
             } else if (functionName === 'get_api_detail') {
@@ -325,7 +423,7 @@ export async function POST(request: NextRequest) {
               console.log(`    ✅ 获取 API: ${functionResult.name}`);
                   
                   sendSSE(controller, {
-                    type: 'tool_call',
+                    type: 'data-tool-call-status',
                     content: 'success',
                     data: {
                       tool: functionName,
@@ -350,7 +448,7 @@ export async function POST(request: NextRequest) {
                   }
                   
                   sendSSE(controller, {
-                    type: 'tool_call',
+                    type: 'data-tool-call-status',
                     content: 'success',
                     data: {
                       tool: functionName,
@@ -381,7 +479,7 @@ export async function POST(request: NextRequest) {
                   
                   // 发送进度消息到前端
                   sendSSE(controller, {
-                    type: 'tool_call',
+                    type: 'data-tool-call-status',
                     content: 'progress',
                     data: {
                       tool: functionName,
@@ -407,7 +505,7 @@ export async function POST(request: NextRequest) {
               console.log(`    ✅ ${functionResult.message}`);
                   
                   sendSSE(controller, {
-                    type: 'tool_call',
+                    type: 'data-tool-call-status',
                     content: 'success',
                     data: {
                       tool: functionName,
@@ -423,7 +521,7 @@ export async function POST(request: NextRequest) {
               functionResult = { error: '未知的工具' };
                   
                   sendSSE(controller, {
-                    type: 'tool_call',
+                    type: 'data-tool-call-status',
                     content: 'error',
                     data: {
                       tool: functionName,
@@ -440,7 +538,7 @@ export async function POST(request: NextRequest) {
             functionResult = { error: error.message };
                 
                 sendSSE(controller, {
-                  type: 'tool_call',
+                  type: 'data-tool-call-status',
                   content: 'error',
                   data: {
                     tool: functionName,
@@ -466,7 +564,7 @@ export async function POST(request: NextRequest) {
             
             // 发送最终内容
             sendSSE(controller, {
-              type: 'content',
+              type: 'data-agent-step',
               content: finalContent,
             });
 
@@ -479,7 +577,7 @@ export async function POST(request: NextRequest) {
 
             // 发送总结
             sendSSE(controller, {
-              type: 'summary',
+              type: 'data-proposal-created',
               content: '执行完成',
               data: {
                 iterations: iterationCount,
@@ -499,7 +597,7 @@ export async function POST(request: NextRequest) {
     if (iterationCount >= maxIterations) {
       console.warn('⚠️ 达到最大迭代次数');
           sendSSE(controller, {
-            type: 'error',
+            type: 'data-error',
             content: '达到最大迭代次数，生成可能不完整',
           });
         }
@@ -521,7 +619,7 @@ export async function POST(request: NextRequest) {
     }
 
         sendSSE(controller, {
-          type: 'error',
+          type: 'data-error',
           content: errorMessage,
         });
 
@@ -537,4 +635,27 @@ export async function POST(request: NextRequest) {
       'Connection': 'keep-alive',
     },
   });
+}
+
+export async function PUT(request: NextRequest) {
+  try {
+    const { callId, approved } = await request.json();
+    const confirmation = mcpConfirmations.get(callId);
+    if (confirmation) {
+      confirmation.status = approved ? 'approved' : 'rejected';
+      confirmation.resolve(approved);
+      return new Response(JSON.stringify({ success: true }), {
+        headers: { 'Content-Type': 'application/json' }
+      });
+    }
+    return new Response(JSON.stringify({ success: false, error: 'Confirmation not found' }), {
+      status: 404,
+      headers: { 'Content-Type': 'application/json' }
+    });
+  } catch (error: any) {
+    return new Response(JSON.stringify({ success: false, error: error.message }), {
+      status: 500,
+      headers: { 'Content-Type': 'application/json' }
+    });
   }
+}

@@ -11,6 +11,7 @@ import {
   TestTube2,
   FolderKanban,
   Sparkles,
+  Brain,
 } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { Logo } from "@/components/Logo"
@@ -72,6 +73,15 @@ export function Sidebar({ isCollapsed = false }: SidebarProps) {
       hoverColor: "group-hover:text-purple-500",
       activeBg: "bg-purple-500/10 text-purple-600 dark:text-purple-400",
       indicatorBg: "bg-purple-500",
+    },
+    {
+      labelKey: "aiCapabilities",
+      icon: Brain,
+      href: "/ai-capabilities",
+      color: "text-indigo-500",
+      hoverColor: "group-hover:text-indigo-500",
+      activeBg: "bg-indigo-500/10 text-indigo-600 dark:text-indigo-400",
+      indicatorBg: "bg-indigo-500",
     },
     {
       labelKey: "testSuites",

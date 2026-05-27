@@ -71,6 +71,10 @@ export async function GET(request: NextRequest) {
           email: true,
           role: true,
           status: true,
+          canCreateAgent: true,
+          canEditSkill: true,
+          canConfigureMcp: true,
+          canViewCosts: true,
           createdAt: true,
           updatedAt: true,
           lastLoginAt: true,
@@ -141,7 +145,7 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { loginName, password, email, username, role, status } = body;
+    const { loginName, password, email, username, role, status, canCreateAgent, canEditSkill, canConfigureMcp, canViewCosts } = body;
     
     logger.apiRequest('POST', '/api/users', OperationType.CREATE, { loginName, email, role });
 
@@ -229,6 +233,10 @@ export async function POST(request: NextRequest) {
         email: email || null,
         role: role || 'user',
         status: status || 'active',
+        canCreateAgent: canCreateAgent !== undefined ? canCreateAgent : true,
+        canEditSkill: canEditSkill !== undefined ? canEditSkill : true,
+        canConfigureMcp: canConfigureMcp !== undefined ? canConfigureMcp : true,
+        canViewCosts: canViewCosts !== undefined ? canViewCosts : true,
       },
       select: {
         id: true,
@@ -237,6 +245,10 @@ export async function POST(request: NextRequest) {
         email: true,
         role: true,
         status: true,
+        canCreateAgent: true,
+        canEditSkill: true,
+        canConfigureMcp: true,
+        canViewCosts: true,
         createdAt: true,
         updatedAt: true,
       },

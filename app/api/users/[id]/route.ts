@@ -56,6 +56,10 @@ export async function GET(
         email: true,
         role: true,
         status: true,
+        canCreateAgent: true,
+        canEditSkill: true,
+        canConfigureMcp: true,
+        canViewCosts: true,
         createdAt: true,
         updatedAt: true,
         lastLoginAt: true,
@@ -120,7 +124,7 @@ export async function PUT(
     }
 
     const body = await request.json();
-    const { loginName, password, email, username, role, status } = body;
+    const { loginName, password, email, username, role, status, canCreateAgent, canEditSkill, canConfigureMcp, canViewCosts } = body;
     
     logger.apiRequest('PUT', `/api/users/${id}`, OperationType.UPDATE, { loginName, email, role });
 
@@ -218,13 +222,25 @@ export async function PUT(
       updateData.username = username || null;
     }
 
-    // 普通用户不能修改角色和状态
+    // 普通用户不能修改角色、状态和 AI 权限
     if (result.user.role === 'admin') {
       if (role !== undefined) {
         updateData.role = role;
       }
       if (status !== undefined) {
         updateData.status = status;
+      }
+      if (canCreateAgent !== undefined) {
+        updateData.canCreateAgent = canCreateAgent;
+      }
+      if (canEditSkill !== undefined) {
+        updateData.canEditSkill = canEditSkill;
+      }
+      if (canConfigureMcp !== undefined) {
+        updateData.canConfigureMcp = canConfigureMcp;
+      }
+      if (canViewCosts !== undefined) {
+        updateData.canViewCosts = canViewCosts;
       }
     }
 
@@ -240,6 +256,10 @@ export async function PUT(
         email: true,
         role: true,
         status: true,
+        canCreateAgent: true,
+        canEditSkill: true,
+        canConfigureMcp: true,
+        canViewCosts: true,
         createdAt: true,
         updatedAt: true,
         lastLoginAt: true,

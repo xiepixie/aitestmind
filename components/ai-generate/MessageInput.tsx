@@ -1,15 +1,16 @@
 'use client';
 
 import { useState } from 'react';
-import { Send, Loader2, StopCircle, Workflow, Code2 } from 'lucide-react';
+import { Loader2, Workflow, Code2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Textarea } from '@/components/ui/textarea';
 import { useTranslations } from 'next-intl';
+import { ReferenceComposer } from './ReferenceComposer';
+import { ConversationReference } from '@/types/ai-chat';
 
 export type TestType = 'api' | 'e2e';
 
 interface MessageInputProps {
-  onSend: (content: string, testType: TestType) => void;
+  onSend: (content: string, testType: TestType, references: ConversationReference[], command?: string) => void;
   loading?: boolean;
   placeholder?: string;
   onStop?: () => void;
@@ -22,7 +23,6 @@ export function MessageInput({
   onStop,
 }: MessageInputProps) {
   const t = useTranslations('aiGenerate');
-  const [input, setInput] = useState('');
   const [testType, setTestType] = useState<TestType>('api');
   
   // 根据测试类型动态获取placeholder
@@ -31,24 +31,9 @@ export function MessageInput({
     return testType === 'api' ? t('placeholderApi') : t('placeholderE2e');
   };
 
-  const handleSend = () => {
-    if (!input.trim() || loading) return;
-    onSend(input.trim(), testType);
-    setInput('');
-  };
-
   const handleStop = () => {
     if (onStop) {
       onStop();
-    }
-  };
-
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    // 检查是否正在使用输入法（如中文拼音输入）
-    // 如果正在组合输入（isComposing），不应该触发发送
-    if (e.key === 'Enter' && !e.shiftKey && !loading && !e.nativeEvent.isComposing) {
-      e.preventDefault();
-      handleSend();
     }
   };
 
@@ -95,43 +80,43 @@ export function MessageInput({
         </div>
 
         <div className="relative">
-          <Textarea
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={handleKeyDown}
-            placeholder={getPlaceholder()}
-            disabled={loading}
-            className="min-h-[120px] pr-14 resize-none text-sm leading-relaxed"
-          />
           {loading ? (
-            <Button
-              onClick={handleStop}
-              variant="destructive"
-              className="absolute right-3 bottom-3 gap-2 px-4 h-10 rounded-full shadow-lg animate-pulse"
-              title={t('stopGenerating')}
-            >
-              <Loader2 className="w-5 h-5 animate-spin" />
-              <span className="font-semibold">{t('stopGenerating')}</span>
-            </Button>
+            <div className="relative bg-muted/20 border border-border/80 rounded-md min-h-[120px] flex items-center justify-center p-4">
+              <Button
+                onClick={handleStop}
+                variant="destructive"
+                className="gap-2 px-6 h-10 rounded-full shadow-lg animate-pulse z-10"
+                title={t('stopGenerating')}
+              >
+                <Loader2 className="w-5 h-5 animate-spin" />
+                <span className="font-semibold">{t('stopGenerating')}</span>
+              </Button>
+            </div>
           ) : (
-            <Button
-              onClick={handleSend}
-              disabled={!input.trim()}
-              size="icon"
-              className="absolute right-3 bottom-3 rounded-full h-10 w-10"
-              title={t('send')}
-            >
-              <Send className="w-5 h-5" />
-            </Button>
+            <ReferenceComposer
+              onSend={(text, refs, cmd) => onSend(text, testType, refs, cmd)}
+              placeholder={getPlaceholder()}
+              disabled={loading}
+            />
           )}
         </div>
-        <div className="flex items-center justify-between text-xs text-muted-foreground">
-          <span className="hidden sm:inline">
-            <kbd className="px-1.5 py-0.5 bg-muted rounded text-[11px] font-medium">Enter</kbd> {t('send')}
-            <kbd className="ml-2 px-1.5 py-0.5 bg-muted rounded text-[11px] font-medium">Shift+Enter</kbd> {t('sendWithShiftEnter')}
-          </span>
-          <span className="sm:hidden">Enter {t('send')}</span>
-          <span className="font-medium">{input.length}</span>
+        <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+          <div className="hidden sm:flex items-center gap-4 flex-wrap">
+            <div className="flex items-center gap-1">
+              <kbd className="px-1.5 py-0.5 bg-primary/10 text-primary border border-primary/20 rounded font-mono text-[10px] font-bold">@</kbd>
+              <span>{t('refAbility')}</span>
+            </div>
+            <div className="flex items-center gap-1">
+              <kbd className="px-1.5 py-0.5 bg-purple-500/10 text-purple-400 border border-purple-500/20 rounded font-mono text-[10px] font-bold">#</kbd>
+              <span>{t('refAsset')}</span>
+            </div>
+            <div className="flex items-center gap-1">
+              <kbd className="px-1.5 py-0.5 bg-amber-500/10 text-amber-400 border border-amber-500/20 rounded font-mono text-[10px] font-bold">/</kbd>
+              <span>{t('triggerCommand')}</span>
+            </div>
+          </div>
+          <span className="sm:hidden">Type @, #, or / to refer workspace context</span>
+          <span>Powered by TestMind</span>
         </div>
       </div>
     </div>

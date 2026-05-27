@@ -41,6 +41,7 @@ import {
 import { Badge } from "@/components/ui/badge"
 import { useToast } from "@/hooks/use-toast"
 import { Loader2, Plus, Pencil, Trash2, Search } from "lucide-react"
+import { Checkbox } from "@/components/ui/checkbox"
 import { useRouter } from "next/navigation"
 import { useTranslations } from "next-intl"
 
@@ -51,6 +52,10 @@ interface User {
   email: string | null
   role: string
   status: string
+  canCreateAgent: boolean
+  canEditSkill: boolean
+  canConfigureMcp: boolean
+  canViewCosts: boolean
   createdAt: string
   updatedAt: string
   lastLoginAt: string | null
@@ -78,6 +83,10 @@ export default function UsersPage() {
     email: "",
     role: "user",
     status: "active",
+    canCreateAgent: true,
+    canEditSkill: true,
+    canConfigureMcp: true,
+    canViewCosts: true,
   })
 
   const fetchUsers = async () => {
@@ -156,6 +165,10 @@ export default function UsersPage() {
         email: "",
         role: "user",
         status: "active",
+        canCreateAgent: true,
+        canEditSkill: true,
+        canConfigureMcp: true,
+        canViewCosts: true,
       })
       fetchUsers()
     } catch (error: any) {
@@ -248,6 +261,10 @@ export default function UsersPage() {
       email: user.email || "",
       role: user.role,
       status: user.status,
+      canCreateAgent: user.canCreateAgent !== undefined ? user.canCreateAgent : true,
+      canEditSkill: user.canEditSkill !== undefined ? user.canEditSkill : true,
+      canConfigureMcp: user.canConfigureMcp !== undefined ? user.canConfigureMcp : true,
+      canViewCosts: user.canViewCosts !== undefined ? user.canViewCosts : true,
     })
     setEditDialogOpen(true)
   }
@@ -375,6 +392,60 @@ export default function UsersPage() {
                     </SelectContent>
                   </Select>
                 </div>
+                
+                <div className="space-y-2 pt-2 border-t border-border">
+                  <Label className="text-xs font-semibold text-muted-foreground block mb-2">{t('aiPermissions') || 'AI 功能权限'}</Label>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="flex items-center space-x-2">
+                      <Checkbox
+                        id="create-perm-agent"
+                        checked={formData.canCreateAgent}
+                        onCheckedChange={(checked) =>
+                          setFormData({ ...formData, canCreateAgent: !!checked })
+                        }
+                      />
+                      <Label htmlFor="create-perm-agent" className="text-xs cursor-pointer font-normal">
+                        {t('permAgentDesc') || '创建 Agent'}
+                      </Label>
+                    </div>
+                    <div className="flex items-center space-x-2">
+                      <Checkbox
+                        id="create-perm-skill"
+                        checked={formData.canEditSkill}
+                        onCheckedChange={(checked) =>
+                          setFormData({ ...formData, canEditSkill: !!checked })
+                        }
+                      />
+                      <Label htmlFor="create-perm-skill" className="text-xs cursor-pointer font-normal">
+                        {t('permSkillDesc') || '编辑 Skill'}
+                      </Label>
+                    </div>
+                    <div className="flex items-center space-x-2">
+                      <Checkbox
+                        id="create-perm-mcp"
+                        checked={formData.canConfigureMcp}
+                        onCheckedChange={(checked) =>
+                          setFormData({ ...formData, canConfigureMcp: !!checked })
+                        }
+                      />
+                      <Label htmlFor="create-perm-mcp" className="text-xs cursor-pointer font-normal">
+                        {t('permMcpDesc') || '配置 MCP 工具'}
+                      </Label>
+                    </div>
+                    <div className="flex items-center space-x-2">
+                      <Checkbox
+                        id="create-perm-costs"
+                        checked={formData.canViewCosts}
+                        onCheckedChange={(checked) =>
+                          setFormData({ ...formData, canViewCosts: !!checked })
+                        }
+                      />
+                      <Label htmlFor="create-perm-costs" className="text-xs cursor-pointer font-normal">
+                        {t('permCostsDesc') || '查看 Token 成本'}
+                      </Label>
+                    </div>
+                  </div>
+                </div>
               </div>
               <DialogFooter>
                 <Button
@@ -423,7 +494,7 @@ export default function UsersPage() {
         </div>
 
         {/* 用户表格 */}
-        <div className="border border-[#e5e7eb] dark:border-[#4b5563] rounded-lg [&_tr]:border-[#e5e7eb] [&_tr]:dark:border-[#4b5563]">
+        <div className="border border-border rounded-lg [&_tr]:border-border">
           <Table>
             <TableHeader>
               <TableRow>
@@ -432,6 +503,7 @@ export default function UsersPage() {
                 <TableHead>{t('email')}</TableHead>
                 <TableHead>{t('role')}</TableHead>
                 <TableHead>{t('status')}</TableHead>
+                <TableHead>{t('aiPermissions') || 'AI 权限'}</TableHead>
                 <TableHead>{t('createdAt')}</TableHead>
                 <TableHead>{t('lastLoginAt')}</TableHead>
                 <TableHead className="text-right">{t('actions')}</TableHead>
@@ -459,6 +531,33 @@ export default function UsersPage() {
                       <Badge variant={user.status === "active" ? "default" : "destructive"}>
                         {user.status === "active" ? t('statusActive') : t('statusInactive')}
                       </Badge>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex flex-wrap gap-1 max-w-[180px]">
+                        {user.canCreateAgent && (
+                          <Badge variant="outline" className="bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 text-[10px]">
+                            {t('permAgent') || 'Agent'}
+                          </Badge>
+                        )}
+                        {user.canEditSkill && (
+                          <Badge variant="outline" className="bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-[10px]">
+                            {t('permSkill') || 'Skill'}
+                          </Badge>
+                        )}
+                        {user.canConfigureMcp && (
+                          <Badge variant="outline" className="bg-amber-500/10 text-amber-450 border border-amber-500/20 text-[10px]">
+                            {t('permMcp') || 'MCP'}
+                          </Badge>
+                        )}
+                        {user.canViewCosts && (
+                          <Badge variant="outline" className="bg-rose-500/10 text-rose-450 border border-rose-500/20 text-[10px]">
+                            {t('permCosts') || 'Costs'}
+                          </Badge>
+                        )}
+                        {!user.canCreateAgent && !user.canEditSkill && !user.canConfigureMcp && !user.canViewCosts && (
+                          <span className="text-[10px] text-muted-foreground">-</span>
+                        )}
+                      </div>
                     </TableCell>
                     <TableCell>
                       {new Date(user.createdAt).toLocaleString("zh-CN")}
@@ -579,7 +678,61 @@ export default function UsersPage() {
                     <SelectItem value="active">{t('statusActive')}</SelectItem>
                     <SelectItem value="inactive">{t('statusInactive')}</SelectItem>
                   </SelectContent>
-                </Select>
+                 </Select>
+              </div>
+
+              <div className="space-y-2 pt-2 border-t border-border">
+                <Label className="text-xs font-semibold text-muted-foreground block mb-2">{t('aiPermissions') || 'AI 功能权限'}</Label>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="flex items-center space-x-2">
+                    <Checkbox
+                      id="edit-perm-agent"
+                      checked={formData.canCreateAgent}
+                      onCheckedChange={(checked) =>
+                        setFormData({ ...formData, canCreateAgent: !!checked })
+                      }
+                    />
+                    <Label htmlFor="edit-perm-agent" className="text-xs cursor-pointer font-normal">
+                      {t('permAgentDesc') || '创建 Agent'}
+                    </Label>
+                  </div>
+                  <div className="flex items-center space-x-2">
+                    <Checkbox
+                      id="edit-perm-skill"
+                      checked={formData.canEditSkill}
+                      onCheckedChange={(checked) =>
+                        setFormData({ ...formData, canEditSkill: !!checked })
+                      }
+                    />
+                    <Label htmlFor="edit-perm-skill" className="text-xs cursor-pointer font-normal">
+                      {t('permSkillDesc') || '编辑 Skill'}
+                    </Label>
+                  </div>
+                  <div className="flex items-center space-x-2">
+                    <Checkbox
+                      id="edit-perm-mcp"
+                      checked={formData.canConfigureMcp}
+                      onCheckedChange={(checked) =>
+                        setFormData({ ...formData, canConfigureMcp: !!checked })
+                      }
+                    />
+                    <Label htmlFor="edit-perm-mcp" className="text-xs cursor-pointer font-normal">
+                      {t('permMcpDesc') || '配置 MCP 工具'}
+                    </Label>
+                  </div>
+                  <div className="flex items-center space-x-2">
+                    <Checkbox
+                      id="edit-perm-costs"
+                      checked={formData.canViewCosts}
+                      onCheckedChange={(checked) =>
+                        setFormData({ ...formData, canViewCosts: !!checked })
+                      }
+                    />
+                    <Label htmlFor="edit-perm-costs" className="text-xs cursor-pointer font-normal">
+                      {t('permCostsDesc') || '查看 Token 成本'}
+                    </Label>
+                  </div>
+                </div>
               </div>
             </div>
             <DialogFooter>

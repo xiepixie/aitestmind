@@ -5,6 +5,7 @@ import { Sparkles, User, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { StreamingAIMessage, StreamBlock } from './StreamingAIMessage';
 import { useTranslations } from 'next-intl';
+import { ConversationReference } from '@/types/ai-chat';
 
 export interface Message {
   id: string;
@@ -13,6 +14,8 @@ export interface Message {
   createdAt: string;
   blocks?: StreamBlock[]; // 用于流式消息
   isStreaming?: boolean; // 是否正在流式传输
+  references?: ConversationReference[];
+  command?: string;
 }
 
 interface MessageListProps {
@@ -105,9 +108,29 @@ export function MessageList({ messages, loading, onExampleClick }: MessageListPr
             return (
               <div key={message.id} className="flex gap-4 justify-end">
                 <div className="rounded-2xl px-5 py-3.5 max-w-[80%] bg-primary text-primary-foreground shadow-md">
+                  {message.command && (
+                    <div className="mb-2 flex items-center">
+                      <span className="bg-amber-500/20 text-amber-200 border border-amber-500/40 px-2 py-0.5 rounded text-[10px] font-mono font-bold">
+                        Command: {message.command}
+                      </span>
+                    </div>
+                  )}
                   <div className="whitespace-pre-wrap break-words text-base leading-relaxed">
                     {message.content}
                   </div>
+                  {message.references && message.references.length > 0 && (
+                    <div className="mt-3 pt-2 border-t border-primary-foreground/20 flex flex-wrap gap-1.5">
+                      {message.references.map((ref) => (
+                        <span
+                          key={ref.id}
+                          className="bg-primary-foreground/15 text-primary-foreground border border-primary-foreground/30 px-1.5 py-0.5 rounded text-[9px] font-mono font-medium flex items-center gap-1"
+                        >
+                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                          {ref.label}
+                        </span>
+                      ))}
+                    </div>
+                  )}
                   <div className="text-xs mt-2 opacity-80">
                     {new Date(message.createdAt).toLocaleTimeString('zh-CN', {
                       hour: '2-digit',

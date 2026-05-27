@@ -673,8 +673,14 @@ model User {
   // 状态：active, inactive
   status String @default("active")
   
-  // 最后登录时间
+   // 最后登录时间
   lastLoginAt DateTime?
+
+  // AI 权限
+  canCreateAgent  Boolean @default(true)
+  canEditSkill    Boolean @default(true)
+  canConfigureMcp Boolean @default(true)
+  canViewCosts    Boolean @default(true)
 
   // 业务数据关联（创建/更新人、执行触发人）
   apisCreated           Api[]                @relation("ApiCreatedBy")

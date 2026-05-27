@@ -8,7 +8,20 @@ import { SummaryBlock } from './SummaryBlock';
 
 export interface StreamBlock {
   id: string;
-  type: 'thinking' | 'tool_call' | 'content' | 'summary' | 'error';
+  type:
+    | 'thinking'
+    | 'tool_call'
+    | 'content'
+    | 'summary'
+    | 'error'
+    | 'data-ai-workflow-started'
+    | 'data-agent-step'
+    | 'data-tool-call-status'
+    | 'data-mcp-confirmation-required'
+    | 'data-proposal-created'
+    | 'data-proposal-item-created'
+    | 'data-trial-run-started'
+    | 'data-error';
   content: string;
   data?: any;
   timestamp: number;
@@ -20,17 +33,22 @@ interface StreamingAIMessageProps {
 }
 
 export function StreamingAIMessage({ blocks, createdAt }: StreamingAIMessageProps) {
+  const isToolCallType = (type: string) => 
+    type === 'tool_call' || 
+    type === 'data-tool-call-status' || 
+    type === 'data-mcp-confirmation-required';
+
   // 将 blocks 分组：tool_call 放在一起，其他类型保持原顺序
   const groupedBlocks: (StreamBlock | { type: 'tool_calls_group', toolCalls: StreamBlock[] })[] = [];
   let currentToolCalls: StreamBlock[] = [];
 
   blocks.forEach((block, index) => {
-    if (block.type === 'tool_call') {
+    if (isToolCallType(block.type)) {
       currentToolCalls.push(block);
       
       // 如果是最后一个 block，或者下一个 block 不是 tool_call，则结束当前分组
       const isLast = index === blocks.length - 1;
-      const nextIsNotToolCall = !isLast && blocks[index + 1].type !== 'tool_call';
+      const nextIsNotToolCall = !isLast && !isToolCallType(blocks[index + 1].type);
       
       if (isLast || nextIsNotToolCall) {
         groupedBlocks.push({
@@ -79,7 +97,16 @@ export function StreamingAIMessage({ blocks, createdAt }: StreamingAIMessageProp
 
             const block = item as StreamBlock;
             switch (block.type) {
+              case 'data-ai-workflow-started':
+                return (
+                  <div key={block.id} className="text-[10px] text-primary font-mono bg-primary/5 border border-primary/20 rounded px-2.5 py-1.5 my-1 flex items-center gap-1.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
+                    <span>{block.content || 'AI Workflow execution started.'}</span>
+                  </div>
+                );
+
               case 'thinking':
+              case 'data-agent-step':
                 return (
                   <ThinkingBlock
                     key={block.id}
@@ -97,6 +124,7 @@ export function StreamingAIMessage({ blocks, createdAt }: StreamingAIMessageProp
                 );
 
               case 'summary':
+              case 'data-proposal-created':
                 return (
                   <SummaryBlock
                     key={block.id}
@@ -106,6 +134,7 @@ export function StreamingAIMessage({ blocks, createdAt }: StreamingAIMessageProp
                 );
 
               case 'error':
+              case 'data-error':
                 return (
                   <div
                     key={block.id}
